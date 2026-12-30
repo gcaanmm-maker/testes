@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pt-br" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pet Shop — Banho, Tosa e Loja Online</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- BARRA DE NAVEGAÇÃO -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+            <a href="#inicio" class="flex items-center gap-2.5 min-w-0">
+                <img id="site-logo" src="" alt="Logo" class="hidden w-10 h-10 rounded-xl object-contain bg-slate-100 p-1 border border-slate-200 shrink-0">
+                <div id="site-logo-icon" class="p-2 bg-emerald-500 rounded-xl text-white shadow-md shadow-emerald-500/20 shrink-0">
+                    <i data-lucide="paw-print" size="20"></i>
+                </div>
+                <div class="min-w-0">
+                    <span id="site-nome-loja" class="font-black text-lg tracking-tight text-slate-900 block leading-none truncate">PET<span class="text-emerald-600">FELIZ</span></span>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Banho, Tosa & Loja</span>
+                </div>
+            </a>
+
+            <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
+                <a href="#servicos" class="hover:text-emerald-600 transition-colors">Serviços</a>
+                <a href="#loja" class="hover:text-emerald-600 transition-colors">Loja Online</a>
+                <a href="#sobre" class="hover:text-emerald-600 transition-colors">Sobre Nós</a>
+                <a href="#contato" class="hover:text-emerald-600 transition-colors">Contato</a>
+            </nav>
+
+            <button onclick="abrirCarrinho()" class="relative bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all shrink-0">
+                <i data-lucide="shopping-cart" size="16"></i>
+                <span class="hidden sm:inline">Carrinho</span>
+                <span id="badge-carrinho" class="bg-white text-emerald-700 font-black text-[10px] px-1.5 py-0.5 rounded-full min-w-[20px] text-center">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- HERO / APRESENTAÇÃO -->
+    <section id="inicio" class="relative overflow-hidden bg-slate-900 text-white">
+        <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1548199973-03cce0bbc87b?q=80&w=2069&auto=format&fit=crop')] bg-cover bg-center opacity-30"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-900/90 to-slate-900/40"></div>
+
+        <div class="relative max-w-6xl mx-auto px-4 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+            <div class="space-y-6">
+                <span class="inline-flex items-center gap-2 bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold px-3 py-1.5 rounded-full">
+                    <i data-lucide="sparkles" size="14"></i> Estoque e preços atualizados em tempo real
+                </span>
+                <h1 class="text-4xl md:text-5xl font-black tracking-tight leading-tight">
+                    Tudo para o seu pet em um só lugar, com <span class="text-emerald-400">entrega rápida</span>.
+                </h1>
+                <p class="text-slate-300 text-sm md:text-base max-w-lg leading-relaxed">
+                    Banho e tosa, farmácia veterinária completa e as melhores rações. Monte seu carrinho online e finalize o pedido direto no nosso WhatsApp.
+                </p>
+                <div class="flex flex-wrap gap-3 pt-2">
+                    <a href="#loja" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-3.5 rounded-xl font-black text-sm flex items-center gap-2 shadow-lg shadow-emerald-500/25 transition-all">
+                        <i data-lucide="shopping-bag" size="18"></i> Ver Loja Online
+                    </a>
+                    <a href="#servicos" class="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-6 py-3.5 rounded-xl font-bold text-sm flex items-center gap-2 transition-all">
+                        <i data-lucide="bath" size="18"></i> Ver Serviços
+                    </a>
+                </div>
+            </div>
+
+            <div class="hidden lg:grid grid-cols-2 gap-4">
+                <div class="bg-white/10 backdrop-blur-md border border-white/15 p-5 rounded-3xl space-y-2">
+                    <div class="w-10 h-10 bg-emerald-500/20 text-emerald-400 rounded-xl flex items-center justify-center"><i data-lucide="truck" size="20"></i></div>
+                    <h3 class="font-bold text-white text-sm">Delivery Express</h3>
+                    <p class="text-xs text-slate-300">Receba rações e medicamentos no conforto da sua casa.</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md border border-white/15 p-5 rounded-3xl space-y-2 mt-6">
+                    <div class="w-10 h-10 bg-blue-500/20 text-blue-400 rounded-xl flex items-center justify-center"><i data-lucide="bath" size="20"></i></div>
+                    <h3 class="font-bold text-white text-sm">Banho & Tosa</h3>
+                    <p class="text-xs text-slate-300">Profissionais carinhosos e acompanhamento ao vivo.</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md border border-white/15 p-5 rounded-3xl space-y-2">
+                    <div class="w-10 h-10 bg-amber-500/20 text-amber-400 rounded-xl flex items-center justify-center"><i data-lucide="pill" size="20"></i></div>
+                    <h3 class="font-bold text-white text-sm">Farmácia Pet</h3>
+                    <p class="text-xs text-slate-300">Antipulgas, vermífugos e vitaminas originais.</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md border border-white/15 p-5 rounded-3xl space-y-2 mt-6">
+                    <div class="w-10 h-10 bg-purple-500/20 text-purple-400 rounded-xl flex items-center justify-center"><i data-lucide="message-circle" size="20"></i></div>
+                    <h3 class="font-bold text-white text-sm">Pedido Integrado</h3>
+                    <p class="text-xs text-slate-300">Código automático enviado direto no WhatsApp.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SERVIÇOS (CARREGADOS DO SISTEMA PETPRO) -->
+    <section id="servicos" class="max-w-6xl mx-auto px-4 py-14">
+        <div class="text-center max-w-xl mx-auto mb-10">
+            <span class="text-xs font-black uppercase tracking-widest text-emerald-600">Nossos Serviços</span>
+            <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">Banho, Tosa e Cuidados Veterinários</h2>
+            <p class="text-xs text-slate-500 mt-2">Você também pode adicionar serviços ao carrinho ou agendar direto pelo WhatsApp.</p>
+        </div>
+
+        <div id="grid-servicos" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="col-span-full text-center py-8 text-slate-400 text-sm">Carregando serviços do sistema...</div>
+        </div>
+    </section>
+
+    <!-- LOJA VIRTUAL (CARREGADA DO ESTOQUE PETPRO) -->
+    <section id="loja" class="bg-white border-y border-slate-200 py-14">
+        <div class="max-w-6xl mx-auto px-4 space-y-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-black uppercase tracking-widest text-emerald-600">Loja Online Integrada</span>
+                    <h2 class="text-2xl md:text-3xl font-black text-slate-900 mt-1">Produtos disponíveis agora</h2>
+                </div>
+                <div class="relative w-full md:w-72">
+                    <i data-lucide="search" class="absolute left-3.5 top-3 text-slate-400" size="16"></i>
+                    <input type="text" id="busca-loja" oninput="renderProdutos()" placeholder="Buscar produto ou princípio ativo..." class="w-full bg-slate-100 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm outline-none focus:border-emerald-500 focus:bg-white transition-colors">
+                </div>
+            </div>
+
+            <!-- Filtros de Categoria (gerados dinamicamente) -->
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="filtros-categoria"></div>
+
+            <!-- Grid de Produtos -->
+            <div id="grid-produtos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="col-span-full text-center py-10 text-slate-400 text-sm">Carregando produtos do estoque...</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SOBRE & CONTATO -->
+    <section id="sobre" class="max-w-6xl mx-auto px-4 py-14">
+        <div class="bg-slate-900 text-white rounded-3xl p-8 md:p-12 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div class="space-y-4">
+                <span class="text-xs font-black uppercase tracking-widest text-emerald-400">Sobre Nós</span>
+                <h2 class="text-2xl md:text-3xl font-black leading-tight">Apaixonados por pets, dedicados ao bem-estar da sua família.</h2>
+                <p class="text-sm text-slate-300 leading-relaxed">
+                    Nosso catálogo online é integrado diretamente ao nosso estoque para garantir agilidade e transparência no seu pedido.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+                    <div class="flex items-center gap-2 text-slate-200"><i data-lucide="clock" class="text-emerald-400" size="16"></i> Seg a Sáb: 08h às 19h</div>
+                    <div class="flex items-center gap-2 text-slate-200"><i data-lucide="map-pin" class="text-emerald-400" size="16"></i> <span id="site-endereco-txt">Entrega Rápida Local</span></div>
+                </div>
+            </div>
+            <div id="contato" class="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-4">
+                <h3 class="font-black text-lg">Fale direto no WhatsApp</h3>
+                <p class="text-xs text-slate-300">Dúvidas sobre ração ideal, medicamentos ou horários de banho e tosa? Chama a gente!</p>
+                <button onclick="falarWhatsAppGeral()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-3.5 px-5 rounded-xl font-black text-sm flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="message-circle" size="18"></i> <span id="site-whatsapp-txt">(38) 98418-5750</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <footer class="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
+        © 2026 <span id="footer-nome">PetPro</span> — Loja Online Integrada ao Sistema.
+    </footer>
+
+    <!-- BOTÃO FLUTUANTE DO CARRINHO -->
+    <button onclick="abrirCarrinho()" id="fab-carrinho" class="hidden fixed bottom-5 right-5 z-40 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3.5 rounded-full font-black text-xs shadow-2xl flex items-center gap-2 transition-transform active:scale-95">
+        <i data-lucide="shopping-cart" size="18"></i>
+        <span id="fab-texto">Ver Carrinho</span>
+    </button>
+
+    <!-- DRAWER DO CARRINHO -->
+    <div id="modal-carrinho" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex justify-end">
+        <div class="bg-white w-full max-w-md h-full flex flex-col shadow-2xl">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-black text-lg text-slate-900 flex items-center gap-2"><i data-lucide="shopping-bag" class="text-emerald-600" size="20"></i> Seu Carrinho</h3>
+                <button onclick="fecharCarrinho()" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" size="20"></i></button>
+            </div>
+
+            <div id="carrinho-itens" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+
+            <div class="p-5 border-t border-slate-200 bg-slate-50 space-y-3">
+                <div class="space-y-2">
+                    <input type="text" id="cli-nome" placeholder="Seu nome *" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs outline-none focus:border-emerald-500">
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="cli-entrega" class="bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold outline-none">
+                            <option value="Entrega em casa">🛵 Entrega</option>
+                            <option value="Retirar na loja">🏪 Retirar na loja</option>
+                        </select>
+                        <select id="cli-pgto" class="bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold outline-none">
+                            <option value="PIX">⚡ PIX</option>
+                            <option value="Cartão na entrega">💳 Cartão</option>
+                            <option value="Dinheiro">💵 Dinheiro</option>
+                        </select>
+                    </div>
+                    <input type="text" id="cli-endereco" placeholder="Endereço / Bairro (se for entrega)" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="flex justify-between items-center pt-2 border-t border-slate-200">
+                    <span class="text-xs font-bold uppercase text-slate-500">Total do Pedido</span>
+                    <span id="carrinho-total" class="text-xl font-black text-emerald-600">R$ 0,00</span>
+                </div>
+
+                <button onclick="finalizarPedidoWhatsApp()" id="btn-finalizar-zap" class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white py-3.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-colors">
+                    <i data-lucide="message-circle" size="18"></i> Gerar Código e Enviar no WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://jyvpxoeunpukgsrnahno.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_ta7s9OFWGEdzcnuy5qhh1A_YAZa37L3';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const WHATSAPP_PADRAO = '5538984185750';
+        let lojaInfo = { id: null, nome_fantasia: 'Pet Feliz', whatsapp: WHATSAPP_PADRAO, endereco: '', logo_url: '' };
+        let produtosCatalogo = [];
+        let servicosCatalogo = [];
+        let categoriaAtiva = 'Todos';
+        let carrinho = [];
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function obterWhatsAppLimpo() {
+            let num = String(lojaInfo.whatsapp || '').replace(/\D/g, '');
+            if (!num) return WHATSAPP_PADRAO;
+            if (num.length === 10 || num.length === 11) num = '55' + num;
+            return num;
+        }
+
+        async function carregarCatalogoDoSistema() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const lojaParam = urlParams.get('loja') || null;
+
+            try {
+                const { data, error } = await supabaseClient.rpc('carregar_catalogo_publico', { p_oficina_id: lojaParam });
+                if (error) throw error;
+                if (!data || data.erro) throw new Error(data?.erro || 'Catálogo vazio.');
+
+                if (data.loja) {
+                    lojaInfo = {
+                        id: data.loja.id,
+                        nome_fantasia: data.loja.nome_fantasia || 'Pet Feliz',
+                        whatsapp: data.loja.whatsapp || WHATSAPP_PADRAO,
+                        endereco: data.loja.endereco || '',
+                        logo_url: data.loja.logo_url || ''
+                    };
+                    document.title = `${lojaInfo.nome_fantasia} — Loja Online`;
+                    document.getElementById('site-nome-loja').innerText = lojaInfo.nome_fantasia.toUpperCase();
+                    document.getElementById('footer-nome').innerText = lojaInfo.nome_fantasia;
+                    if (lojaInfo.endereco) document.getElementById('site-endereco-txt').innerText = lojaInfo.endereco;
+                    if (lojaInfo.whatsapp) document.getElementById('site-whatsapp-txt').innerText = lojaInfo.whatsapp;
+                    if (lojaInfo.logo_url) {
+                        const img = document.getElementById('site-logo');
+                        img.src = lojaInfo.logo_url;
+                        img.classList.remove('hidden');
+                        document.getElementById('site-logo-icon').classList.add('hidden');
+                    }
+                }
+
+                produtosCatalogo = Array.isArray(data.produtos) ? data.produtos : [];
+                servicosCatalogo = Array.isArray(data.servicos) ? data.servicos : [];
+
+                renderFiltrosCategoria();
+                renderServicos();
+                renderProdutos();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('grid-produtos').innerHTML = `<div class="col-span-full text-center py-10 text-red-500 text-xs font-semibold">Não foi possível carregar o catálogo do sistema (${escapeHtml(err.message)}).<br>Verifique se o SQL de integração foi executado no Supabase.</div>`;
+                document.getElementById('grid-servicos').innerHTML = `<div class="col-span-full text-center py-6 text-slate-400 text-xs">Nenhum serviço carregado.</div>`;
+            }
+        }
+
+        function renderFiltrosCategoria() {
+            const cats = ['Todos', ...new Set(produtosCatalogo.map(p => p.categoria || 'Geral'))];
+            document.getElementById('filtros-categoria').innerHTML = cats.map(c => `
+                <button onclick="selecionarCategoria('${escapeHtml(c)}')" class="cat-btn ${c === categoriaAtiva ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-colors" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>
+            `).join('');
+        }
+
+        function selecionarCategoria(cat) {
+            categoriaAtiva = cat;
+            renderFiltrosCategoria();
+            renderProdutos();
+        }
+
+        function renderServicos() {
+            const grid = document.getElementById('grid-servicos');
+            if (!servicosCatalogo.length) {
+                grid.innerHTML = `<p class="col-span-full text-center text-xs text-slate-400 py-6">Nenhum serviço cadastrado ainda no sistema.</p>`;
+                return;
+            }
+            grid.innerHTML = servicosCatalogo.map(s => `
+                <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-4">
+                    <div class="space-y-2">
+                        <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><i data-lucide="sparkles" size="22"></i></div>
+                        <h3 class="font-black text-base text-slate-900">${escapeHtml(s.nome)}</h3>
+                        <p class="text-lg font-black text-emerald-600">R$ ${(parseFloat(s.valor) || 0).toFixed(2).replace('.', ',')}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="adicionarAoCarrinho('s', '${s.id}')" class="flex-1 bg-slate-900 hover:bg-emerald-600 text-white py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors">
+                            <i data-lucide="plus" size="14"></i> Adicionar
+                        </button>
+                        <button onclick="agendarServicoWhatsApp('${escapeHtml(s.nome)}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-2.5 px-3 rounded-xl font-bold text-xs transition-colors">
+                            Agendar
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderProdutos() {
+            const termo = (document.getElementById('busca-loja').value || '').trim().toLowerCase();
+            const filtrados = produtosCatalogo.filter(p => {
+                const okCat = categoriaAtiva === 'Todos' || (p.categoria || 'Geral') === categoriaAtiva;
+                const okBusca = !termo ||
+                    p.nome.toLowerCase().includes(termo) ||
+                    (p.principio_ativo && p.principio_ativo.toLowerCase().includes(termo)) ||
+                    (p.faixa_peso && p.faixa_peso.toLowerCase().includes(termo));
+                return okCat && okBusca;
+            });
+
+            const grid = document.getElementById('grid-produtos');
+            if (!filtrados.length) {
+                grid.innerHTML = `<p class="col-span-full text-center text-sm text-slate-400 py-10">Nenhum produto encontrado.</p>`;
+                return;
+            }
+
+            grid.innerHTML = filtrados.map(p => `
+                <div class="bg-slate-50 border border-slate-200/80 rounded-3xl overflow-hidden flex flex-col justify-between hover:shadow-lg transition-all group">
+                    <div>
+                        <div class="relative h-44 bg-slate-200 overflow-hidden flex items-center justify-center">
+                            ${p.foto_url ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nome)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">` : `<i data-lucide="package" size="42" class="text-slate-400"></i>`}
+                            <span class="absolute top-3 left-3 bg-white/90 backdrop-blur text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-full">${escapeHtml(p.categoria || 'Geral')}</span>
+                        </div>
+                        <div class="p-4 space-y-1.5">
+                            <h3 class="font-bold text-slate-900 text-sm leading-snug line-clamp-2">${escapeHtml(p.nome)}</h3>
+                            <div class="flex flex-wrap gap-1">
+                                ${p.principio_ativo ? `<span class="text-[10px] bg-teal-50 text-teal-700 border border-teal-200 px-1.5 py-0.5 rounded font-semibold">${escapeHtml(p.principio_ativo)}</span>` : ''}
+                                ${p.faixa_peso ? `<span class="text-[10px] bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded font-semibold">${escapeHtml(p.faixa_peso)}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-4 pt-0 flex items-center justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">Disponível: ${p.qtd}</span>
+                            <span class="text-lg font-black text-emerald-600">R$ ${(parseFloat(p.preco) || 0).toFixed(2).replace('.', ',')}</span>
+                        </div>
+                        <button onclick="adicionarAoCarrinho('p', '${p.id}')" class="bg-slate-900 hover:bg-emerald-600 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="plus" size="15"></i> Adicionar
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function adicionarAoCarrinho(tipo, id) {
+            const obj = tipo === 'p' ? produtosCatalogo.find(x => x.id == id) : servicosCatalogo.find(x => x.id == id);
+            if (!obj) return;
+            const preco = tipo === 'p' ? (parseFloat(obj.preco) || 0) : (parseFloat(obj.valor) || 0);
+            const existente = carrinho.find(i => i.id == id && i.type === tipo);
+            if (existente) existente.qtd += 1;
+            else carrinho.push({ id: obj.id, type: tipo, desc: obj.nome, preco, img: obj.foto_url || '', qtd: 1 });
+            atualizarCarrinhoUI();
+        }
+
+        function alterarQtd(idx, delta) {
+            if (!carrinho[idx]) return;
+            carrinho[idx].qtd += delta;
+            if (carrinho[idx].qtd <= 0) carrinho.splice(idx, 1);
+            atualizarCarrinhoUI();
+        }
+
+        function atualizarCarrinhoUI() {
+            const totalItens = carrinho.reduce((acc, i) => acc + i.qtd, 0);
+            const totalValor = carrinho.reduce((acc, i) => acc + (i.preco * i.qtd), 0);
+
+            document.getElementById('badge-carrinho').innerText = totalItens;
+            document.getElementById('carrinho-total').innerText = `R$ ${totalValor.toFixed(2).replace('.', ',')}`;
+
+            const fab = document.getElementById('fab-carrinho');
+            if (totalItens > 0) {
+                fab.classList.remove('hidden');
+                document.getElementById('fab-texto').innerText = `${totalItens} item(ns) • R$ ${totalValor.toFixed(2).replace('.', ',')}`;
+            } else {
+                fab.classList.add('hidden');
+            }
+
+            const cont = document.getElementById('carrinho-itens');
+            if (!carrinho.length) {
+                cont.innerHTML = `<div class="text-center py-12 text-slate-400 space-y-2"><i data-lucide="shopping-cart" size="36" class="mx-auto opacity-40"></i><p class="text-sm font-semibold">Seu carrinho está vazio</p><p class="text-xs">Adicione produtos ou serviços para fazer seu pedido.</p></div>`;
+            } else {
+                cont.innerHTML = carrinho.map((item, idx) => `
+                    <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 p-3 rounded-2xl">
+                        ${item.img ? `<img src="${escapeHtml(item.img)}" class="w-12 h-12 rounded-xl object-cover shrink-0">` : `<div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="${item.type === 's' ? 'sparkles' : 'package'}" size="20"></i></div>`}
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-slate-900 text-xs truncate">${escapeHtml(item.desc)}</p>
+                            <p class="text-xs font-black text-emerald-600 mt-0.5">R$ ${(item.preco * item.qtd).toFixed(2).replace('.', ',')}</p>
+                            <div class="flex items-center gap-2 mt-1.5">
+                                <button onclick="alterarQtd(${idx}, -1)" class="w-6 h-6 rounded-lg bg-slate-200 hover:bg-slate-300 font-black text-xs flex items-center justify-center">-</button>
+                                <span class="text-xs font-bold w-5 text-center">${item.qtd}</span>
+                                <button onclick="alterarQtd(${idx}, 1)" class="w-6 h-6 rounded-lg bg-slate-200 hover:bg-slate-300 font-black text-xs flex items-center justify-center">+</button>
+                            </div>
+                        </div>
+                        <button onclick="alterarQtd(${idx}, -999)" class="text-slate-400 hover:text-red-500 p-1"><i data-lucide="trash-2" size="16"></i></button>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function abrirCarrinho() { atualizarCarrinhoUI(); document.getElementById('modal-carrinho').classList.remove('hidden'); }
+        function fecharCarrinho() { document.getElementById('modal-carrinho').classList.add('hidden'); }
+
+        async function finalizarPedidoWhatsApp() {
+            if (!carrinho.length) return alert('Adicione pelo menos um item ao carrinho.');
+            const nome = document.getElementById('cli-nome').value.trim();
+            if (!nome) {
+                alert('Informe seu nome para gerar o pedido.');
+                document.getElementById('cli-nome').focus();
+                return;
+            }
+            const entrega = document.getElementById('cli-entrega').value;
+            const pgto = document.getElementById('cli-pgto').value;
+            const endereco = document.getElementById('cli-endereco').value.trim();
+            const total = carrinho.reduce((acc, i) => acc + (i.preco * i.qtd), 0);
+            const btn = document.getElementById('btn-finalizar-zap');
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="animate-spin" size="18"></i> Gerando código do pedido...`;
+            lucide.createIcons();
+
+            let codigoPedido = 'SITE';
+            try {
+                if (lojaInfo.id) {
+                    const itensLimpos = carrinho.map(i => ({ id: i.id, type: i.type, desc: i.desc, preco: i.preco, qtd: i.qtd }));
+                    const { data: codGerado, error } = await supabaseClient.rpc('criar_pedido_site', {
+                        p_oficina_id: lojaInfo.id,
+                        p_cliente_nome: nome,
+                        p_entrega: entrega,
+                        p_endereco: endereco,
+                        p_forma_pagamento: pgto,
+                        p_itens: itensLimpos,
+                        p_total: Number(total.toFixed(2))
+                    });
+                    if (!error && codGerado) codigoPedido = codGerado;
+                }
+            } catch (err) {
+                console.warn('Falha ao salvar código no banco:', err);
+            }
+
+            let msg = `🐾 *NOVO PEDIDO — ${lojaInfo.nome_fantasia.toUpperCase()}*\n`;
+            msg += `🔑 *Código do Pedido:* ${codigoPedido}\n\n`;
+            msg += `*Cliente:* ${nome}\n`;
+            msg += `*Recebimento:* ${entrega}\n`;
+            if (endereco) msg += `*Endereço:* ${endereco}\n`;
+            msg += `*Pagamento:* ${pgto}\n\n`;
+            msg += `*Itens:*\n`;
+            carrinho.forEach(i => {
+                msg += `• ${i.qtd}x ${i.desc} — R$ ${(i.preco * i.qtd).toFixed(2).replace('.', ',')}\n`;
+            });
+            msg += `\n*TOTAL: R$ ${total.toFixed(2).replace('.', ',')}*`;
+
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="message-circle" size="18"></i> Gerar Código e Enviar no WhatsApp`;
+            lucide.createIcons();
+
+            window.open(`https://wa.me/${obterWhatsAppLimpo()}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function agendarServicoWhatsApp(nomeServico) {
+            const msg = `🐾 Olá! Vim pelo site da *${lojaInfo.nome_fantasia}* e gostaria de agendar: *${nomeServico}*.`;
+            window.open(`https://wa.me/${obterWhatsAppLimpo()}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function falarWhatsAppGeral() {
+            const msg = `🐾 Olá! Vim pelo site da *${lojaInfo.nome_fantasia}* e gostaria de atendimento.`;
+            window.open(`https://wa.me/${obterWhatsAppLimpo()}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        // Inicialização
+        lucide.createIcons();
+        atualizarCarrinhoUI();
+        carregarCatalogoDoSistema();
+    </script>
+</body>
+</html>

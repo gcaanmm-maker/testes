@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Master - PetPro SaaS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #020617; color: #e2e8f0; }
+        .glass { background: rgba(30, 41, 59, 0.72); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+    </style>
+</head>
+<body class="p-4 md:p-6 max-w-6xl mx-auto min-h-screen">
+
+    <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-white/10 pb-4">
+        <div class="flex items-center gap-3">
+            <div class="p-2.5 bg-emerald-500 rounded-xl shadow-[0_0_18px_rgba(16,185,129,0.35)]">
+                <i data-lucide="crown" class="text-slate-950 fill-slate-950" size="24"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-black tracking-tighter text-white italic">PETPRO <span class="text-emerald-400">MASTER</span></h1>
+                <p class="text-xs text-slate-400">Gerenciador de Pet Shops, Licenças e Equipes</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3 w-full md:w-auto">
+            <div class="relative flex-1 md:w-64">
+                <input type="text" id="input-busca" oninput="filtrarLojas()" placeholder="Buscar pet shop, dono ou e-mail..." class="w-full bg-black/50 text-white border border-white/20 rounded-xl px-4 py-2.5 text-xs outline-none pl-9 focus:border-emerald-500">
+                <i data-lucide="search" class="absolute left-3 top-2.5 text-slate-400" size="14"></i>
+            </div>
+            <button onclick="abrirModalNovaLoja()" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl font-black text-xs uppercase text-white flex items-center gap-2 transition-colors shrink-0 shadow-lg">
+                <i data-lucide="plus-circle" size="16"></i> Novo Pet Shop
+            </button>
+        </div>
+    </header>
+
+    <!-- RESUMO DE LICENÇAS -->
+    <section class="grid grid-cols-3 gap-3 mb-6">
+        <div class="glass p-4 rounded-2xl border-l-4 border-emerald-500">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Pet Shops Ativos</p>
+            <h2 class="text-2xl font-black text-emerald-400 mt-1" id="kpi-ativos">0</h2>
+        </div>
+        <div class="glass p-4 rounded-2xl border-l-4 border-red-500">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Bloqueados</p>
+            <h2 class="text-2xl font-black text-red-400 mt-1" id="kpi-bloqueados">0</h2>
+        </div>
+        <div class="glass p-4 rounded-2xl border-l-4 border-blue-500">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Total de Usuários</p>
+            <h2 class="text-2xl font-black text-white mt-1" id="kpi-usuarios">0</h2>
+        </div>
+    </section>
+
+    <main>
+        <div id="grid-lojas" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass p-8 rounded-2xl text-center text-slate-500 col-span-2">
+                <i data-lucide="loader-2" class="animate-spin mx-auto mb-2"></i> Carregando licenças...
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL CADASTRO MASTER -->
+    <div id="modal-master" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="glass w-full max-w-md rounded-2xl p-6 relative shadow-2xl">
+            <button onclick="fecharModalMaster()" class="absolute right-4 top-4 text-slate-400 hover:text-white"><i data-lucide="x"></i></button>
+            <h3 class="text-lg font-black text-white mb-1" id="modal-titulo">Cadastrar</h3>
+            <p class="text-xs text-slate-400 mb-4" id="modal-subtitulo"></p>
+            
+            <input type="hidden" id="modal-tipo">
+            <input type="hidden" id="modal-oficina-id-pai">
+
+            <form onsubmit="salvarCadastroMaster(event)" class="space-y-4">
+                <div id="campo-nome-loja">
+                    <label class="text-[10px] font-bold text-emerald-400 uppercase block mb-1">Nome do Pet Shop (Fantasia)</label>
+                    <input type="text" id="master-nome-loja" placeholder="Ex: Pet Feliz Banho & Tosa" class="w-full bg-black/50 text-white border border-white/20 rounded-xl p-3 text-sm outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1" id="lbl-master-nome">Nome do Responsável</label>
+                    <input type="text" id="master-nome" required placeholder="Nome completo" class="w-full bg-black/50 text-white border border-white/20 rounded-xl p-3 text-sm outline-none focus:border-emerald-500">
+                </div>
+                <div id="campo-cargo" class="hidden">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Perfil de Acesso</label>
+                    <select id="master-cargo" class="w-full bg-black/60 text-white border border-white/20 rounded-xl p-3 text-sm outline-none font-bold [&>option]:text-black">
+                        <option value="colaborador">🐾 Colaborador / Banhista (sem caixa/lucro)</option>
+                        <option value="admin">👑 Administrador (acesso total)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">E-mail (Login)</label>
+                    <input type="email" id="master-email" required placeholder="email@petshop.com" class="w-full bg-black/50 text-white border border-white/20 rounded-xl p-3 text-sm outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Senha Inicial (mín. 6 caracteres)</label>
+                    <input type="text" id="master-senha" required minlength="6" placeholder="Ex: 123456" class="w-full bg-black/50 text-white border border-white/20 rounded-xl p-3 text-sm outline-none focus:border-emerald-500">
+                </div>
+                <button type="submit" id="btn-salvar-master" class="w-full bg-emerald-600 hover:bg-emerald-500 p-3.5 rounded-xl font-black text-sm uppercase text-white mt-2 transition-colors shadow-lg flex justify-center items-center gap-2">
+                    Salvar Cadastro
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // ⚠️ MANTENHA ESTE ARQUIVO APENAS NO SEU COMPUTADOR LOCAL (NUNCA SUBA PARA O GITHUB PÚBLICO)
+        // ⚠️ SUBSTITUA PELAS CHAVES DO SEU NOVO PROJETO SUPABASE DO PETPRO (URL + SERVICE_ROLE KEY)
+        const SUPABASE_URL = 'https://jyvpxoeunpukgsrnahno.supabase.co';
+        const SUPABASE_SERVICE_ROLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp5dnB4b2V1bnB1a2dzcm5haG5vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NTM4OTUwOSwiZXhwIjoyMTEwOTY1NTA5fQ.8ItmWDr5h0QUanOHWspP-ETli24vwr0Jr_q3IiiiSwA';
+        
+        const supabaseAdmin = window.supabase.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+            auth: { autoRefreshToken: false, persistSession: false }
+        });
+
+        let listaPerfisGlobal = [];
+        let mapaLojasGlobal = {};
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        window.onload = () => { carregarDadosMaster(); };
+
+        async function carregarDadosMaster() {
+            try {
+                const [perfisRes, lojasRes] = await Promise.all([
+                    supabaseAdmin.from('perfis').select('*').order('nome'),
+                    supabaseAdmin.from('oficinas').select('*')
+                ]);
+
+                if (perfisRes.error) throw perfisRes.error;
+                if (lojasRes.error) throw lojasRes.error;
+
+                listaPerfisGlobal = perfisRes.data || [];
+                mapaLojasGlobal = {};
+                (lojasRes.data || []).forEach(l => { mapaLojasGlobal[l.id] = l; });
+
+                atualizarKPIs();
+                renderizarCardsLojas(listaPerfisGlobal);
+            } catch (err) {
+                document.getElementById('grid-lojas').innerHTML = `<div class="glass p-8 rounded-2xl text-center text-red-400 col-span-2 text-xs">Erro ao conectar: ${escapeHtml(err.message)}<br><span class="text-slate-400 mt-1 block">Verifique se você preencheu SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no arquivo.</span></div>`;
+            }
+        }
+
+        function atualizarKPIs() {
+            const donos = listaPerfisGlobal.filter(p => p.id === p.oficina_id || p.oficina_id === null);
+            const ativos = donos.filter(d => d.ativo !== false).length;
+            const bloqueados = donos.length - ativos;
+            document.getElementById('kpi-ativos').innerText = ativos;
+            document.getElementById('kpi-bloqueados').innerText = bloqueados;
+            document.getElementById('kpi-usuarios').innerText = listaPerfisGlobal.length;
+        }
+
+        function renderizarCardsLojas(perfis) {
+            const grid = document.getElementById('grid-lojas');
+            if (!perfis.length) {
+                grid.innerHTML = `<div class="glass p-8 rounded-2xl text-center text-slate-500 col-span-2">Nenhum Pet Shop cadastrado ainda.</div>`;
+                return;
+            }
+
+            const donos = perfis.filter(p => p.id === p.oficina_id || p.oficina_id === null);
+            const colaboradores = perfis.filter(p => p.id !== p.oficina_id && p.oficina_id !== null);
+
+            if (!donos.length) {
+                grid.innerHTML = `<div class="glass p-8 rounded-2xl text-center text-slate-500 col-span-2">Nenhum resultado encontrado para a busca.</div>`;
+                return;
+            }
+
+            grid.innerHTML = donos.map(dono => {
+                const idLoja = dono.oficina_id || dono.id;
+                const infoLoja = mapaLojasGlobal[idLoja] || {};
+                const nomeFantasia = infoLoja.nome_fantasia || dono.nome || 'Pet Shop Sem Nome';
+                const equipe = colaboradores.filter(c => c.oficina_id === idLoja);
+                const estaAtivo = dono.ativo !== false;
+
+                return `
+                <div class="glass p-5 rounded-2xl flex flex-col justify-between space-y-4 border ${estaAtivo ? 'border-white/10' : 'border-red-500/40'} relative overflow-hidden">
+                    ${!estaAtivo ? '<div class="absolute inset-0 bg-red-900/15 pointer-events-none"></div>' : ''}
+                    <div class="relative z-10">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="min-w-0">
+                                <h3 class="font-black text-white text-base truncate flex items-center gap-1.5">🐾 ${escapeHtml(nomeFantasia)}</h3>
+                                <p class="text-xs text-emerald-300 font-semibold truncate">Dono: ${escapeHtml(dono.nome || 'Sem Nome')}</p>
+                                <p class="text-[11px] text-slate-400 font-mono truncate">${escapeHtml(dono.email || '')}</p>
+                                ${infoLoja.whatsapp ? `<p class="text-[10px] text-slate-400 mt-0.5">WhatsApp: ${escapeHtml(infoLoja.whatsapp)}</p>` : ''}
+                            </div>
+                            <div class="shrink-0">
+                                ${estaAtivo 
+                                    ? `<span class="bg-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-emerald-500/30">Ativo</span>`
+                                    : `<span class="bg-red-500/20 text-red-400 text-[10px] font-bold px-2.5 py-1 rounded-lg border border-red-500/30">Bloqueado</span>`
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-white/5 space-y-2">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">Equipe (${equipe.length})</p>
+                            <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                                ${equipe.length === 0 ? `<p class="text-[11px] text-slate-500 italic">Nenhum colaborador vinculado.</p>` : equipe.map(col => `
+                                    <div class="flex justify-between items-center bg-black/40 p-2 rounded-xl text-xs border border-white/5 gap-2">
+                                        <div class="min-w-0">
+                                            <span class="font-bold text-white truncate block">${escapeHtml(col.nome)} <span class="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-slate-300 uppercase ml-1">${escapeHtml(col.cargo || 'colaborador')}</span></span>
+                                            <span class="text-[10px] text-slate-400 block truncate">${escapeHtml(col.email || '')}</span>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button onclick="mudarSenha('${col.id}')" title="Alterar senha" class="text-slate-400 hover:text-white p-1.5"><i data-lucide="key" size="14"></i></button>
+                                            <button onclick="deletarUsuario('${col.id}')" title="Excluir colaborador" class="text-red-400 hover:text-red-300 p-1.5"><i data-lucide="user-x" size="14"></i></button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10 relative z-10">
+                        <button onclick="abrirModalColaborador('${idLoja}')" class="flex-1 bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white py-2 px-3 rounded-xl font-bold text-xs uppercase flex items-center justify-center gap-1.5 transition-colors">
+                            <i data-lucide="user-plus" size="14"></i> Add Colaborador
+                        </button>
+                        <button onclick="mudarSenha('${dono.id}')" title="Alterar senha do dono" class="bg-slate-800 hover:bg-slate-700 text-slate-300 p-2 rounded-xl text-xs font-bold transition-colors">
+                            <i data-lucide="key" size="16"></i>
+                        </button>
+                        <button onclick="toggleLicencaLoja('${idLoja}', ${!estaAtivo})" title="${estaAtivo ? 'Suspender licença da loja inteira' : 'Reativar licença da loja inteira'}" class="${estaAtivo ? 'bg-red-500/20 hover:bg-red-600 text-red-400' : 'bg-emerald-500/20 hover:bg-emerald-600 text-emerald-400'} hover:text-white p-2 rounded-xl text-xs font-bold transition-colors">
+                            <i data-lucide="${estaAtivo ? 'lock' : 'unlock'}" size="16"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function filtrarLojas() {
+            const termo = document.getElementById('input-busca').value.trim().toLowerCase();
+            if (!termo) { renderizarCardsLojas(listaPerfisGlobal); return; }
+
+            // Mantém o dono e toda a equipe se o termo bater no nome da loja, no dono ou em qualquer membro
+            const lojasMatch = new Set();
+            listaPerfisGlobal.forEach(p => {
+                const idLoja = p.oficina_id || p.id;
+                const nomeLoja = (mapaLojasGlobal[idLoja]?.nome_fantasia || '').toLowerCase();
+                if ((p.nome && p.nome.toLowerCase().includes(termo)) ||
+                    (p.email && p.email.toLowerCase().includes(termo)) ||
+                    nomeLoja.includes(termo)) {
+                    lojasMatch.add(idLoja);
+                }
+            });
+
+            const filtrados = listaPerfisGlobal.filter(p => lojasMatch.has(p.oficina_id || p.id));
+            renderizarCardsLojas(filtrados);
+        }
+
+        function abrirModalNovaLoja() {
+            document.getElementById('modal-tipo').value = 'admin';
+            document.getElementById('modal-oficina-id-pai').value = '';
+            document.getElementById('modal-titulo').innerText = 'Novo Pet Shop (Licença)';
+            document.getElementById('modal-subtitulo').innerText = 'Cria a loja e o acesso do administrador principal.';
+            document.getElementById('campo-nome-loja').classList.remove('hidden');
+            document.getElementById('campo-cargo').classList.add('hidden');
+            document.getElementById('lbl-master-nome').innerText = 'Nome do Dono / Administrador';
+            document.getElementById('master-nome-loja').value = '';
+            document.getElementById('master-nome').value = '';
+            document.getElementById('master-email').value = '';
+            document.getElementById('master-senha').value = '';
+            document.getElementById('modal-master').classList.remove('hidden');
+        }
+
+        function abrirModalColaborador(oficinaId) {
+            const nomeLoja = mapaLojasGlobal[oficinaId]?.nome_fantasia || 'Pet Shop';
+            document.getElementById('modal-tipo').value = 'colaborador';
+            document.getElementById('modal-oficina-id-pai').value = oficinaId;
+            document.getElementById('modal-titulo').innerText = `Novo Colaborador`;
+            document.getElementById('modal-subtitulo').innerText = `Vincular à loja: ${nomeLoja}`;
+            document.getElementById('campo-nome-loja').classList.add('hidden');
+            document.getElementById('campo-cargo').classList.remove('hidden');
+            document.getElementById('lbl-master-nome').innerText = 'Nome do Colaborador';
+            document.getElementById('master-cargo').value = 'colaborador';
+            document.getElementById('master-nome').value = '';
+            document.getElementById('master-email').value = '';
+            document.getElementById('master-senha').value = '';
+            document.getElementById('modal-master').classList.remove('hidden');
+        }
+
+        function fecharModalMaster() { document.getElementById('modal-master').classList.add('hidden'); }
+
+        async function salvarCadastroMaster(event) {
+            if (event) event.preventDefault();
+            const btn = document.getElementById('btn-salvar-master');
+            const tipo = document.getElementById('modal-tipo').value;
+            const oficinaPai = document.getElementById('modal-oficina-id-pai').value;
+            const nomeLoja = document.getElementById('master-nome-loja').value.trim();
+            const nome = document.getElementById('master-nome').value.trim();
+            const email = document.getElementById('master-email').value.trim();
+            const senha = document.getElementById('master-senha').value.trim();
+            const cargo = (tipo === 'admin') ? 'admin' : document.getElementById('master-cargo').value;
+
+            if (!nome || !email || senha.length < 6) return alert("Preencha os campos obrigatórios (senha mín. 6 dígitos).");
+            if (tipo === 'admin' && !nomeLoja) return alert("Informe o nome fantasia do Pet Shop.");
+
+            btn.innerHTML = `<i data-lucide="loader-2" class="animate-spin"></i> Criando...`;
+            btn.disabled = true;
+            lucide.createIcons();
+
+            try {
+                const userMeta = (tipo === 'admin')
+                    ? { nome_dono: nome, nome_oficina: nomeLoja, cargo: 'admin' }
+                    : { nome_dono: nome, oficina_id: oficinaPai, cargo: cargo };
+
+                const { data: authData, error: authErr } = await supabaseAdmin.auth.admin.createUser({
+                    email, password: senha, email_confirm: true, user_metadata: userMeta
+                });
+
+                if (authErr) throw new Error("Erro no Auth: " + authErr.message);
+
+                const userId = authData.user.id;
+                const oficinaIdFinal = (tipo === 'admin') ? userId : oficinaPai;
+
+                // Garante loja e perfil gravados (compatível com ou sem a trigger)
+                if (tipo === 'admin') {
+                    const { error: lojaErr } = await supabaseAdmin.from('oficinas').upsert([{ id: oficinaIdFinal, nome_fantasia: nomeLoja }]);
+                    if (lojaErr) throw lojaErr;
+                }
+
+                const { error: perfErr } = await supabaseAdmin.from('perfis').upsert([{
+                    id: userId, nome, oficina_id: oficinaIdFinal, email, cargo, ativo: true
+                }]);
+
+                if (perfErr) {
+                    await supabaseAdmin.auth.admin.deleteUser(userId);
+                    throw perfErr;
+                }
+
+                alert("✅ Cadastro realizado com sucesso!");
+                fecharModalMaster();
+                await carregarDadosMaster();
+            } catch (err) {
+                alert("Erro ao cadastrar: " + err.message);
+            } finally {
+                btn.innerHTML = `Salvar Cadastro`;
+                btn.disabled = false;
+            }
+        }
+
+        async function mudarSenha(userId) {
+            const p = listaPerfisGlobal.find(x => x.id === userId);
+            const novaSenha = prompt(`Digite a nova senha para "${p?.nome || 'usuário'}" (mín. 6 caracteres):`);
+            if (!novaSenha) return;
+            if (novaSenha.length < 6) return alert("A senha precisa ter pelo menos 6 caracteres.");
+            const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: novaSenha });
+            if (error) alert("Erro: " + error.message);
+            else alert("✅ Senha alterada com sucesso!");
+        }
+
+        async function toggleLicencaLoja(oficinaId, statusAtivo) {
+            const nomeLoja = mapaLojasGlobal[oficinaId]?.nome_fantasia || 'esta loja';
+            if (!confirm(`Confirma a ${statusAtivo ? 'REATIVAÇÃO' : 'SUSPENSÃO'} da licença de "${nomeLoja}"?\n\nIsso ${statusAtivo ? 'libera' : 'bloqueia'} o acesso do dono e de toda a equipe.`)) return;
+            const { error } = await supabaseAdmin.from('perfis').update({ ativo: statusAtivo }).eq('oficina_id', oficinaId);
+            if (error) alert("Erro: " + error.message);
+            else await carregarDadosMaster();
+        }
+
+        async function deletarUsuario(userId) {
+            const p = listaPerfisGlobal.find(x => x.id === userId);
+            if (!confirm(`Deseja excluir permanentemente o usuário "${p?.nome || ''}"?`)) return;
+            const { error: errAuth } = await supabaseAdmin.auth.admin.deleteUser(userId);
+            const { error: errDb } = await supabaseAdmin.from('perfis').delete().eq('id', userId);
+            if (errAuth && errDb) alert("Erro ao excluir usuário.");
+            else await carregarDadosMaster();
+        }
+    </script>
+</body>
+</html>
