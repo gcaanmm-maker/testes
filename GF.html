@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle Financeiro — Lançamentos & Dashboard</title>
+
+  <!-- Configuração PWA -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: #0f172a;
+      margin: 0;
+      padding: 20px 14px 40px;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .app { width: 100%; max-width: 860px; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .topbar h1 { margin: 0; font-size: 20px; }
+    .tabs {
+      display: inline-flex;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: #2563eb; color: #fff; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .form-card { max-width: 520px; margin: 0 auto; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; color: #cbd5e1; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      font-size: 15px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn-primary {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-primary:disabled { background: #475569; cursor: not-allowed; }
+    #mensagem {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+      line-height: 1.4;
+    }
+    .sucesso { background: rgba(22, 163, 74, 0.2); border: 1px solid rgba(34, 197, 94, 0.45); color: #86efac; }
+    .erro { background: rgba(220, 38, 38, 0.2); border: 1px solid rgba(248, 113, 113, 0.45); color: #fca5a5; }
+    .historico {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .historico h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
+      margin: 0 0 10px;
+    }
+    .item-hist {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      margin-bottom: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .item-hist .info { display: flex; flex-direction: column; gap: 2px; }
+    .item-hist .meta { font-size: 11px; color: #94a3b8; }
+    .dash-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; }
+    .filters select { width: auto; min-width: 130px; font-size: 14px; padding: 8px 10px; }
+    .btn-refresh {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi .label { font-size: 12px; color: #94a3b8; }
+    .kpi .val { font-size: 20px; font-weight: 700; margin-top: 6px; }
+    .pos { color: #4ade80; }
+    .neg { color: #f87171; }
+    .warn { color: #fbbf24; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 700px) { .grid-2 { grid-template-columns: 1fr; } }
+    h2.sec { font-size: 14px; margin: 0 0 10px; color: #cbd5e1; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
+    th { color: #94a3b8; font-weight: 600; }
+    .right { text-align: right; }
+    .status-dash { font-size: 13px; color: #94a3b8; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <h1>Controle Financeiro</h1>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="lancamentos">Lançamentos</button>
+        <button class="tab-btn" data-tab="dashboard">Dashboard</button>
+      </div>
+    </div>
+
+    <!-- GUIA LANÇAMENTOS -->
+    <section id="panel-lancamentos" class="panel active">
+      <div class="card form-card">
+        <h2 class="sec" style="font-size:18px;color:#f8fafc;">Novo Lançamento</h2>
+        <form id="formLancamento">
+          <div class="row">
+            <div>
+              <label for="data">Data</label>
+              <input type="date" id="data" required />
+            </div>
+            <div>
+              <label for="tipo">Tipo</label>
+              <select id="tipo" required>
+                <option value="Despesa">Despesa</option>
+                <option value="Receita">Receita</option>
+              </select>
+            </div>
+          </div>
+
+          <label for="categoria">Categoria</label>
+          <select id="categoria" required></select>
+
+          <label for="descricao">Descrição</label>
+          <input type="text" id="descricao" placeholder="Ex: Feira, Gasolina, Salário..." required />
+
+          <div class="row">
+            <div>
+              <label for="valor">Valor (R$)</label>
+              <input type="number" id="valor" step="0.01" min="0.01" placeholder="0.00" required />
+            </div>
+            <div>
+              <label for="status">Status</label>
+              <select id="status" required>
+                <option value="Pago">Pago</option>
+                <option value="Recebido">Recebido</option>
+                <option value="Pendente">Pendente</option>
+              </select>
+            </div>
+          </div>
+
+          <label for="obs">Obs. (opcional)</label>
+          <input type="text" id="obs" placeholder="Ex: Vencimento 04/02" />
+
+          <button type="submit" id="btnEnviar" class="btn-primary">Salvar na Planilha</button>
+        </form>
+
+        <div id="mensagem"></div>
+
+        <div class="historico" id="blocoHistorico" style="display: none;">
+          <h2>Enviados nesta sessão</h2>
+          <div id="listaHistorico"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GUIA DASHBOARD -->
+    <section id="panel-dashboard" class="panel">
+      <div class="card">
+        <div class="dash-controls">
+          <div class="filters">
+            <select id="filtroAno"></select>
+            <select id="filtroMes">
+              <option value="TODOS">Todos os meses</option>
+            </select>
+          </div>
+          <button type="button" id="btnAtualizar" class="btn-refresh">Atualizar dados</button>
+        </div>
+
+        <div id="statusDash" class="status-dash">Abra a guia para carregar os dados da planilha.</div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="label">Receitas</div><div id="kpiReceitas" class="val pos">R$ 0,00</div></div>
+          <div class="kpi"><div class="label">Despesas</div><div id="kpiDespesas" class="val neg">R$ 0,00</div></div>
+          <div class="kpi"><div class="label">Saldo</div><div id="kpiSaldo" class="val">R$ 0,00</div></div>
+          <div class="kpi"><div class="label">Pendente (A pagar / receber)</div><div id="kpiPendente" class="val warn">R$ 0,00</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <h2 class="sec">Despesas por categoria</h2>
+            <table>
+              <thead><tr><th>Categoria</th><th class="right">Valor</th></tr></thead>
+              <tbody id="tblCategorias"></tbody>
+            </table>
+          </div>
+          <div>
+            <h2 class="sec">Últimos lançamentos</h2>
+            <table>
+              <thead><tr><th>Descrição</th><th>Mês</th><th class="right">Valor</th></tr></thead>
+              <tbody id="tblRecentes"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyUXedivD6EABU_LSykakgNLwzFJmtGkrTwk68oopio9TJE_rwDJfEH8TEgeFRObw8j/exec";
+
+    const categoriasPorTipo = {
+      Despesa: [
+        "Alimentação", "Moradia", "Contas da casa", "Veículo",
+        "Empréstimos", "Cartão de crédito", "Educação",
+        "Investimentos", "Chácara", "Outros"
+      ],
+      Receita: [
+        "Salário", "Extras", "Empréstimos", "Investimentos", "Outros"
+      ]
+    };
+
+    let cacheLancamentos = [];
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "dashboard" && cacheLancamentos.length === 0) {
+          carregarDashboard();
+        }
+      });
+    });
+
+    const tipoSelect = document.getElementById("tipo");
+    const categoriaSelect = document.getElementById("categoria");
+    const statusSelect = document.getElementById("status");
+    const dataInput = document.getElementById("data");
+    const blocoHistorico = document.getElementById("blocoHistorico");
+    const listaHistorico = document.getElementById("listaHistorico");
+
+    const hoje = new Date();
+    dataInput.value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+
+    function atualizarCategorias() {
+      const tipo = tipoSelect.value;
+      categoriaSelect.innerHTML = "";
+      categoriasPorTipo[tipo].forEach(cat => {
+        const opt = document.createElement("option");
+        opt.value = cat;
+        opt.textContent = cat;
+        categoriaSelect.appendChild(opt);
+      });
+      statusSelect.value = tipo === "Receita" ? "Recebido" : "Pago";
+    }
+    tipoSelect.addEventListener("change", atualizarCategorias);
+    atualizarCategorias();
+
+    function fmtBRL(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function adicionarAoHistorico(item) {
+      blocoHistorico.style.display = "block";
+      const [ano, mes, dia] = item.data.split("-");
+      const dataBR = `${dia}/${mes}/${ano}`;
+      const classeVal = item.tipo === "Receita" ? "pos" : "neg";
+      const sinal = item.tipo === "Receita" ? "+" : "-";
+
+      const div = document.createElement("div");
+      div.className = "item-hist";
+      div.innerHTML = `
+        <div class="info">
+          <strong>${item.descricao}</strong>
+          <span class="meta">${dataBR} • ${item.categoria} • ${item.status}</span>
+        </div>
+        <span class="${classeVal}" style="font-weight:600;">${sinal} ${fmtBRL(item.valor)}</span>
+      `;
+      listaHistorico.prepend(div);
+    }
+
+    document.getElementById("formLancamento").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnEnviar");
+      const msg = document.getElementById("mensagem");
+      btn.disabled = true;
+      btn.textContent = "Enviando...";
+      msg.style.display = "none";
+
+      const payload = {
+        data: dataInput.value,
+        tipo: tipoSelect.value,
+        categoria: categoriaSelect.value,
+        descricao: document.getElementById("descricao").value.trim(),
+        valor: parseFloat(document.getElementById("valor").value),
+        status: statusSelect.value,
+        obs: document.getElementById("obs").value.trim()
+      };
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        msg.className = "sucesso";
+        msg.textContent = "Lançamento enviado para a guia Lançamentos!";
+        msg.style.display = "block";
+        adicionarAoHistorico(payload);
+        document.getElementById("descricao").value = "";
+        document.getElementById("valor").value = "";
+        document.getElementById("obs").value = "";
+        document.getElementById("descricao").focus();
+        cacheLancamentos = [];
+      } catch (err) {
+        msg.className = "erro";
+        msg.textContent = "Erro ao enviar: " + err.message;
+        msg.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Salvar na Planilha";
+      }
+    });
+
+    async function carregarDashboard() {
+      const statusEl = document.getElementById("statusDash");
+      statusEl.textContent = "Carregando dados da planilha...";
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const json = await res.json();
+        if (json.status !== "ok") throw new Error(json.mensagem || "Falha ao ler planilha.");
+        cacheLancamentos = json.lancamentos || [];
+        popularFiltros();
+        renderDashboard();
+        statusEl.textContent = `Atualizado (${cacheLancamentos.length} lançamentos encontrados).`;
+      } catch (err) {
+        statusEl.textContent = "Não foi possível ler o Dashboard: " + err.message;
+      }
+    }
+
+    function popularFiltros() {
+      const anos = new Set();
+      const meses = new Set();
+      cacheLancamentos.forEach(item => {
+        if (item.mes) {
+          meses.add(item.mes);
+          const partes = item.mes.split("/");
+          if (partes[1]) anos.add(partes[1]);
+        }
+      });
+
+      const filtroAno = document.getElementById("filtroAno");
+      const anoAtual = filtroAno.value;
+      filtroAno.innerHTML = '<option value="TODOS">Todos os anos</option>';
+      Array.from(anos).sort().reverse().forEach(a => {
+        const opt = document.createElement("option");
+        opt.value = a;
+        opt.textContent = a;
+        filtroAno.appendChild(opt);
+      });
+      if (anoAtual) filtroAno.value = anoAtual;
+
+      const filtroMes = document.getElementById("filtroMes");
+      const mesAtual = filtroMes.value;
+      filtroMes.innerHTML = '<option value="TODOS">Todos os meses</option>';
+      Array.from(meses).forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        filtroMes.appendChild(opt);
+      });
+      if (mesAtual) filtroMes.value = mesAtual;
+    }
+
+    function renderDashboard() {
+      const anoSel = document.getElementById("filtroAno").value;
+      const mesSel = document.getElementById("filtroMes").value;
+
+      const filtrados = cacheLancamentos.filter(item => {
+        const partes = (item.mes || "").split("/");
+        const anoOk = anoSel === "TODOS" || partes[1] === anoSel;
+        const mesOk = mesSel === "TODOS" || item.mes === mesSel;
+        return anoOk && mesOk;
+      });
+
+      let receitas = 0, despesas = 0, pendentes = 0;
+      const porCat = {};
+
+      filtrados.forEach(item => {
+        const val = Number(item.valor) || 0;
+        if (item.tipo === "Receita") receitas += val;
+        if (item.tipo === "Despesa") {
+          despesas += val;
+          porCat[item.categoria] = (porCat[item.categoria] || 0) + val;
+        }
+        if (item.status === "Pendente") pendentes += val;
+      });
+
+      const saldo = receitas - despesas;
+      document.getElementById("kpiReceitas").textContent = fmtBRL(receitas);
+      document.getElementById("kpiDespesas").textContent = fmtBRL(despesas);
+      const kpiSaldo = document.getElementById("kpiSaldo");
+      kpiSaldo.textContent = fmtBRL(saldo);
+      kpiSaldo.className = "val " + (saldo >= 0 ? "pos" : "neg");
+      document.getElementById("kpiPendente").textContent = fmtBRL(pendentes);
+
+      const tbodyCat = document.getElementById("tblCategorias");
+      const catsOrdenadas = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+      tbodyCat.innerHTML = catsOrdenadas.length
+        ? catsOrdenadas.map(([cat, v]) => `<tr><td>${cat}</td><td class="right">${fmtBRL(v)}</td></tr>`).join("")
+        : '<tr><td colspan="2" style="color:#94a3b8;">Sem despesas no filtro.</td></tr>';
+
+      const tbodyRec = document.getElementById("tblRecentes");
+      const recentes = filtrados.slice(-8).reverse();
+      tbodyRec.innerHTML = recentes.length
+        ? recentes.map(r => {
+            const cls = r.tipo === "Receita" ? "pos" : "neg";
+            return `<tr><td>${r.descricao}</td><td>${r.mes}</td><td class="right ${cls}">${fmtBRL(r.valor)}</td></tr>`;
+          }).join("")
+        : '<tr><td colspan="3" style="color:#94a3b8;">Sem lançamentos no filtro.</td></tr>';
+    }
+
+    document.getElementById("filtroAno").addEventListener("change", renderDashboard);
+    document.getElementById("filtroMes").addEventListener("change", renderDashboard);
+    document.getElementById("btnAtualizar").addEventListener("click", carregarDashboard);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("./sw.js")
+          .catch((err) => console.warn("Falha ao registrar Service Worker:", err));
+      });
+    }
+  </script>
+</body>
+</html>
