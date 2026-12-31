@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PetPro SaaS - Gestão para Pet Shops</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #e2e8f0; }
+        .glass { background: rgba(30, 41, 59, 0.4); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .active-nav { background: rgba(239, 68, 68, 0.2); border-left: 4px solid #ef4444; color: #ef4444; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        input[type=range] { accent-color: #ef4444; }
+        input::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.5; cursor: pointer; }
+    </style>
+</head>
+<body class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden" id="app-body">
+
+    <!-- MENU LATERAL -->
+    <aside class="w-full lg:w-64 glass lg:h-full flex flex-col p-4 gap-2 z-10 shrink-0 lg:overflow-y-auto" id="sidebar">
+        <div class="flex flex-col gap-2 mb-1">
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="p-1.5 bg-emerald-500 rounded-lg shadow-lg shadow-emerald-500/20"><i data-lucide="paw-print" class="text-white" size="18"></i></div>
+                <h1 id="header-oficina-titulo" class="text-lg font-black tracking-tighter italic text-white truncate">PETPRO<span class="text-emerald-400 text-[9px] ml-1">SaaS</span></h1>
+            </div>
+            <img id="app-logo" src="logo.png" alt="Logo" class="w-full max-w-[120px] mx-auto rounded-xl object-contain bg-white/5 p-1.5 border border-white/10" onerror="this.style.display='none'">
+        </div>
+        
+        <nav class="flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-x-visible shrink-0 pb-1 lg:pb-0">
+            <button onclick="window.switchTab('clientes')" id="btn-clientes" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 active-nav whitespace-nowrap"><i data-lucide="users" size="14"></i> <span class="text-xs font-semibold">Tutores & Pets</span></button>
+            <button onclick="window.switchTab('agenda')" id="btn-agenda" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="calendar" size="14"></i> <span class="text-xs font-semibold">Agenda Banho/Vet</span></button>
+            <button onclick="window.switchTab('estoque')" id="btn-estoque" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="package" size="14"></i> <span class="text-xs font-semibold">Produtos & Meds</span></button>
+            <button onclick="window.switchTab('fornecedores')" id="btn-fornecedores" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="truck" size="14"></i> <span class="text-xs font-semibold">Compras (B2B)</span></button>
+            <button onclick="window.switchTab('atendimentos')" id="btn-atendimentos" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="wrench" size="14"></i> <span class="text-xs font-semibold">PDV / Banho & Tosa</span></button>
+            <button onclick="window.switchTab('prontuario')" id="btn-prontuario" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="clipboard-list" size="14"></i> <span class="text-xs font-semibold">Prontuário do Pet</span></button>
+            <button onclick="window.switchTab('guia-remedios')" id="btn-guia-remedios" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="stethoscope" size="14"></i> <span class="text-xs font-semibold" id="nav-label-assistente">Nutrinho</span></button>
+            <button onclick="window.switchTab('relatorios')" id="btn-relatorios" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="bar-chart-2" size="14"></i> <span class="text-xs font-semibold">Dashboard & CRM</span></button>
+            <button onclick="window.switchTab('oficina')" id="btn-oficina" class="flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/10 whitespace-nowrap"><i data-lucide="store" size="14"></i> <span class="text-xs font-semibold">Meu Pet Shop</span></button>
+        </nav>
+
+        <div class="hidden lg:flex flex-1 flex-col min-h-0 mt-1 border-t border-white/10 pt-2">
+            <h3 class="text-[9px] font-bold text-slate-400 uppercase mb-2 shrink-0 flex items-center gap-2"><i data-lucide="activity" size="12"></i> Últimas Atividades</h3>
+            <div id="dash-atividades" class="space-y-2 overflow-y-auto flex-1 pr-2 pb-2"></div>
+        </div>
+
+        <div class="mt-auto pt-2 border-t border-white/10 flex lg:flex-col items-center lg:items-stretch justify-between gap-2">
+            <div class="text-[10px] text-slate-400">Loja: <span id="user-nome" class="text-white font-bold block">Conectando...</span></div>
+            <button onclick="window.fazerLogout()" class="lg:w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white transition-all text-xs font-bold">
+                <i data-lucide="log-out" size="14"></i> Desconectar
+            </button>
+        </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main class="flex-1 flex flex-col xl:flex-row gap-6 p-4 lg:p-6 xl:p-8 lg:overflow-hidden lg:h-full relative min-w-0" id="main-content">
+        
+        <div id="loading-screen" class="fixed lg:absolute inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center hidden lg:rounded-l-3xl">
+            <i data-lucide="loader-2" class="animate-spin text-red-500 mb-3" size="40"></i>
+            <p class="text-white font-bold text-sm" id="loading-text">Sincronizando Banco de Dados...</p>
+        </div>
+
+        <!-- DASHBOARD CENTRAL LATERAL -->
+        <div class="w-full xl:w-72 flex flex-col sm:grid sm:grid-cols-3 xl:flex xl:flex-col gap-4 xl:gap-5 xl:h-full xl:overflow-y-auto pb-2 xl:pb-4 shrink-0 xl:pr-1">
+            <div id="card-caixa" class="glass p-5 rounded-3xl border-l-4 border-green-500 relative flex flex-col gap-2 shrink-0">
+                <div class="flex justify-between items-center"><p class="text-slate-300 text-[10px] font-bold uppercase tracking-widest">Saldo em Caixa</p><button onclick="window.toggleVisibilidadeCaixa()" class="text-slate-400 hover:text-white transition-colors" id="btn-olho-caixa"><i data-lucide="eye" size="16"></i></button></div>
+                <h2 class="text-2xl font-black text-white" id="dash-caixa">R$ 0,00</h2>
+                <div class="grid grid-cols-2 gap-2 mt-2 border-t border-white/10 pt-3">
+                    <button onclick="alert('Módulo Caixa ativo no seu painel completo')" class="bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 py-2 rounded-xl text-[10px] font-bold uppercase transition-colors flex flex-col items-center justify-center gap-1"><i data-lucide="arrow-down-circle" size="14"></i> Entrada</button>
+                    <button onclick="alert('Módulo Caixa ativo no seu painel completo')" class="bg-orange-500/20 hover:bg-orange-500/30 text-orange-400 py-2 rounded-xl text-[10px] font-bold uppercase transition-colors flex flex-col items-center justify-center gap-1"><i data-lucide="arrow-up-circle" size="14"></i> Sangria</button>
+                    <button onclick="alert('Módulo Caixa ativo no seu painel completo')" class="bg-white/10 hover:bg-white/20 text-slate-200 py-2 rounded-xl text-[10px] font-bold uppercase transition-colors flex items-center justify-center gap-1"><i data-lucide="receipt" size="13"></i> Extrato</button>
+                    <button onclick="alert('Módulo Caixa ativo no seu painel completo')" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 py-2 rounded-xl text-[10px] font-bold uppercase transition-colors flex items-center justify-center gap-1"><i data-lucide="lock" size="13"></i> Fechar</button>
+                </div>
+            </div>
+
+            <div id="card-credito" class="glass p-5 rounded-3xl border-l-4 border-red-500 shrink-0 flex flex-col justify-center">
+                <p class="text-slate-300 text-[10px] font-bold uppercase tracking-widest">Crédito Loja (A Receber)</p>
+                <h2 class="text-2xl font-black text-red-400 mt-1" id="dash-credito">R$ 0,00</h2>
+            </div>
+            
+            <div class="glass p-5 rounded-3xl border-l-4 border-yellow-500 xl:flex-1 max-h-48 xl:max-h-none min-h-[140px] overflow-hidden flex flex-col">
+                <h3 class="text-[10px] font-bold text-yellow-500 uppercase mb-3 flex items-center gap-2 shrink-0 border-b border-white/10 pb-2"><i data-lucide="alert-triangle" size="14"></i> Estoque & Validade</h3>
+                <div id="dash-alertas" class="space-y-2 text-xs overflow-y-auto flex-1 pr-1 pb-2"></div>
+            </div>
+        </div>
+
+        <!-- CONTEÚDO DAS ABAS -->
+        <div class="flex-1 overflow-y-auto pr-1 pb-10 xl:h-full min-w-0">
+            
+            <section id="tab-clientes" class="tab-content active space-y-6">
+                <div class="flex justify-between items-center gap-2 flex-wrap"><h2 class="text-2xl lg:text-3xl font-black italic text-white">Tutores & Pets</h2></div>
+                <div id="grid-clientes" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+            </section>
+
+            <section id="tab-agenda" class="tab-content space-y-6">
+                <div class="flex justify-between items-center gap-2 flex-wrap"><h2 class="text-2xl lg:text-3xl font-black italic text-white">Agenda de Banho, Tosa & Vet</h2></div>
+                <div class="glass p-6 rounded-3xl"><h3 class="text-sm font-bold text-slate-200 uppercase border-b border-white/10 pb-3 mb-4">Próximos Compromissos</h3><div id="lista-agenda" class="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4"></div></div>
+            </section>
+
+            <section id="tab-estoque" class="tab-content space-y-6">
+                <div class="flex justify-between items-center gap-2 flex-wrap"><h2 class="text-2xl lg:text-3xl font-black italic text-white">Produtos, Rações & Medicamentos</h2></div>
+                <div class="glass rounded-3xl p-6 overflow-x-auto">
+                    <table class="w-full text-left text-sm"><thead class="text-slate-300 text-[10px] uppercase"><tr><th class="pb-3">Produto / Princípio Ativo</th><th class="pb-3 text-emerald-400">Preço</th><th class="pb-3">Qtd</th></tr></thead><tbody id="lista-pecas"></tbody></table>
+                </div>
+            </section>
+
+            <section id="tab-fornecedores" class="tab-content space-y-6">
+                <h2 class="text-2xl lg:text-3xl font-black italic text-white">Compras & Fornecedores</h2>
+            </section>
+
+            <section id="tab-atendimentos" class="tab-content space-y-6">
+                <h2 class="text-2xl lg:text-3xl font-black italic text-white">PDV & Banho/Tosa</h2>
+            </section>
+
+            <section id="tab-prontuario" class="tab-content space-y-6">
+                <h2 class="text-2xl lg:text-3xl font-black italic text-white">Prontuário do Pet</h2>
+            </section>
+
+            <!-- ABA DO ASSISTENTE VIRTUAL COM IA GEMINI -->
+            <section id="tab-guia-remedios" class="tab-content space-y-4">
+                <div class="glass p-5 rounded-3xl border border-teal-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="relative shrink-0">
+                            <img id="assistente-avatar-chat" src="" alt="Assistente" class="w-16 h-16 rounded-2xl object-cover border-2 border-teal-400/60 shadow-lg hidden">
+                            <div id="assistente-avatar-fallback" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg border-2 border-teal-300/40">
+                                <i data-lucide="bot" size="30"></i>
+                            </div>
+                            <span class="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-400 border-2 border-slate-900 rounded-full"></span>
+                        </div>
+                        <div>
+                            <h2 class="text-xl lg:text-2xl font-black italic text-white flex items-center gap-2">
+                                <span id="assistente-nome-header">Nutrinho</span>
+                                <span class="text-[9px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 px-2 py-0.5 rounded-full uppercase not-italic">IA Gemini</span>
+                            </h2>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Online • Conectado à API Gemini + Estoque em tempo real</p>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button onclick="window.abrirModalProtocolos()" class="bg-teal-600/20 hover:bg-teal-600/40 text-teal-300 border border-teal-500/30 px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2">
+                            <i data-lucide="book-open" size="14"></i> Gerenciar Protocolos
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-amber-500/10 border border-amber-500/20 text-amber-200 text-[11px] px-4 py-2.5 rounded-2xl flex items-center gap-2">
+                    <i data-lucide="shield-alert" size="15" class="shrink-0 text-amber-400"></i>
+                    <span><b>Guia auxiliar de balcão:</b> as sugestões não substituem a avaliação e prescrição de um Médico Veterinário.</span>
+                </div>
+
+                <div class="flex gap-2 flex-wrap" id="atalhos-sintomas">
+                    <button onclick="window.perguntarAssistente('cachorro de 10kg vomitando desde ontem')" class="bg-white/5 hover:bg-teal-500/20 hover:text-teal-300 border border-white/10 px-3 py-1.5 rounded-full text-xs font-semibold transition-all">🤮 Vômito / Enjoo</button>
+                    <button onclick="window.perguntarAssistente('diarreia')" class="bg-white/5 hover:bg-teal-500/20 hover:text-teal-300 border border-white/10 px-3 py-1.5 rounded-full text-xs font-semibold transition-all">💩 Diarreia</button>
+                    <button onclick="window.perguntarAssistente('pulga e carrapato')" class="bg-white/5 hover:bg-teal-500/20 hover:text-teal-300 border border-white/10 px-3 py-1.5 rounded-full text-xs font-semibold transition-all">🕷️ Pulgas / Carrapatos</button>
+                    <button onclick="window.perguntarAssistente('coceira e alergia')" class="bg-white/5 hover:bg-teal-500/20 hover:text-teal-300 border border-white/10 px-3 py-1.5 rounded-full text-xs font-semibold transition-all">🐾 Coceira / Alergia</button>
+                    <button onclick="window.perguntarAssistente('verme vermifugo')" class="bg-white/5 hover:bg-teal-500/20 hover:text-teal-300 border border-white/10 px-3 py-1.5 rounded-full text-xs font-semibold transition-all">🪱 Vermífugo</button>
+                    <button onclick="window.perguntarAssistente('dor de ouvido otite')" class="bg-white/5 hover:bg-teal-500/20 hover:text-teal-300 border border-white/10 px-3 py-1.5 rounded-full text-xs font-semibold transition-all">👂 Otite / Ouvido</button>
+                </div>
+
+                <div class="glass rounded-3xl border border-white/10 flex flex-col h-[52vh] min-h-[380px] overflow-hidden">
+                    <div id="chat-assistente-mensagens" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+                    <form onsubmit="window.enviarMensagemAssistente(event)" class="p-3 bg-black/30 border-t border-white/10 flex gap-2 items-center">
+                        <input type="text" id="chat-assistente-input" placeholder="Descreva o que o cliente relatou (Ex: cachorro shih-tzu de 6kg vomitando)..." class="flex-1 bg-white/10 text-white border border-white/10 rounded-xl px-4 py-3 text-sm outline-none focus:border-teal-400 placeholder-slate-400">
+                        <button type="submit" class="bg-teal-600 hover:bg-teal-500 text-white px-5 py-3 rounded-xl font-black text-xs uppercase flex items-center gap-2 shrink-0 shadow-lg">
+                            <i data-lucide="send" size="15"></i> Consultar IA
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="tab-relatorios" class="tab-content space-y-6">
+                <h2 class="text-2xl font-black italic text-white">Inteligência & CRM</h2>
+            </section>
+
+            <section id="tab-oficina" class="tab-content space-y-6">
+                <h2 class="text-2xl lg:text-3xl font-black italic text-white">Meu Pet Shop (White-label)</h2>
+                <div class="glass p-6 rounded-3xl space-y-4 border border-white/10 max-w-2xl">
+                    <div class="flex items-center gap-4 bg-black/30 p-3 rounded-2xl border border-white/5">
+                        <img id="cfg-assistente-avatar-preview" src="" alt="Avatar" class="w-14 h-14 rounded-xl object-cover bg-white/5 border border-teal-500/30 hidden">
+                        <div id="cfg-assistente-avatar-ph" class="w-14 h-14 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-teal-400 shrink-0"><i data-lucide="bot" size="24"></i></div>
+                        <div class="flex-1 space-y-1.5">
+                            <label class="text-[10px] font-bold text-slate-300 uppercase block">Avatar do Assistente</label>
+                            <input type="file" id="cfg-assistente-avatar-file" accept="image/*" onchange="window.uploadAvatarAssistente(event)" class="text-xs text-slate-300 file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-teal-500/20 file:text-teal-300 cursor-pointer w-full">
+                            <input type="hidden" id="cfg-assistente-avatar-url">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-300 uppercase block mb-1">Nome Fantasia do Pet Shop</label>
+                        <input type="text" id="cfg-nome-fantasia" placeholder="Ex: NutriPet" class="w-full bg-black/40 text-white border border-white/10 rounded-xl p-3 text-sm outline-none">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-300 uppercase block mb-1">Nome do Assistente (Ex: Nutrinho)</label>
+                        <input type="text" id="cfg-assistente-nome" placeholder="Ex: Nutrinho" class="w-full bg-black/40 text-white border border-teal-500/30 rounded-xl p-3 text-sm outline-none focus:border-teal-400">
+                    </div>
+                    <button onclick="window.salvarConfigOficina()" class="w-full bg-red-500 hover:bg-red-600 p-3.5 rounded-xl font-black text-xs uppercase text-white shadow-lg flex items-center justify-center gap-2">
+                        <i data-lucide="save" size="16"></i> Salvar Dados do Pet Shop
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- MODAL GERENCIAR PROTOCOLOS -->
+    <div id="modal-protocolos" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[80] flex items-center justify-center p-4">
+        <div class="glass w-full max-w-2xl rounded-3xl p-6 flex flex-col max-h-[90vh] space-y-4">
+            <div class="flex justify-between items-center border-b border-white/10 pb-3">
+                <h3 class="text-xl font-black italic text-teal-400 flex items-center gap-2"><i data-lucide="book-open"></i> Protocolos Clínicos</h3>
+                <button onclick="window.fecharModal('modal-protocolos')" class="text-slate-400 hover:text-white"><i data-lucide="x"></i></button>
+            </div>
+            <form onsubmit="window.salvarProtocolo(event)" class="bg-black/30 p-4 rounded-2xl border border-white/10 space-y-2.5 shrink-0">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="prot-titulo" required placeholder="Título (Ex: Vômito / Enjoo)" class="bg-white/10 text-white border border-white/10 rounded-xl p-2.5 text-xs outline-none">
+                    <input type="text" id="prot-ativo" required placeholder="Princípio Ativo (Ex: Ondansetrona)" class="bg-teal-500/10 text-white border border-teal-500/30 rounded-xl p-2.5 text-xs outline-none">
+                </div>
+                <input type="text" id="prot-palavras" required placeholder="Palavras-chave separadas por vírgula (Ex: vomitando, vomito, enjoo, nausea)" class="w-full bg-white/10 text-white border border-white/10 rounded-xl p-2.5 text-xs outline-none">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="prot-especies" value="Cão, Gato" placeholder="Espécies (Ex: Cão, Gato)" class="bg-white/10 text-white border border-white/10 rounded-xl p-2.5 text-xs outline-none">
+                    <input type="text" id="prot-alerta" placeholder="Alerta de uso (Opcional)" class="bg-white/10 text-white border border-white/10 rounded-xl p-2.5 text-xs outline-none">
+                </div>
+                <button type="submit" class="w-full bg-teal-600 hover:bg-teal-500 p-2.5 rounded-xl text-xs font-black uppercase text-white">+ Salvar Protocolo</button>
+            </form>
+            <div id="lista-protocolos-modal" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://jyvpxoeunpukgsrnahno.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_ta7s9OFWGEdzcnuy5qhh1A_YAZa37L3';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let oficinaAtiva = null;
+        let oficinaConfig = {
+            nome_fantasia: 'NutriPet',
+            logo_url: '',
+            assistente_nome: 'Nutrinho',
+            assistente_avatar_url: ''
+        };
+
+        let db = {
+            clientes: [], estoque: [], servicos: [], protocolos: [], caixa: 0
+        };
+
+        let esconderCaixa = localStorage.getItem('petpro_ocultar_caixa') === 'true';
+
+        window.escapeHtml = function(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
+        window.toggleLoading = function(show) {
+            const el = document.getElementById('loading-screen');
+            if (el) el.classList.toggle('hidden', !show);
+        };
+
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab-content').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('active-nav'));
+
+            const targetTab = document.getElementById('tab-' + tabName);
+            if (targetTab) targetTab.classList.add('active');
+
+            const targetBtn = document.getElementById('btn-' + tabName);
+            if (targetBtn) targetBtn.classList.add('active-nav');
+
+            if (tabName === 'guia-remedios') window.aplicarIdentidadeAssistente();
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.abrirModal = function(id) {
+            const m = document.getElementById(id);
+            if (m) m.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.fecharModal = function(id) {
+            const m = document.getElementById(id);
+            if (m) m.classList.add('hidden');
+        };
+
+        window.toggleVisibilidadeCaixa = function() {
+            esconderCaixa = !esconderCaixa;
+            localStorage.setItem('petpro_ocultar_caixa', esconderCaixa);
+            window.atualizarInterface();
+        };
+
+        window.onload = async function() {
+            if (window.lucide) lucide.createIcons();
+            try {
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                if (session?.user) {
+                    oficinaAtiva = session.user.id;
+                    const { data: checkOficina } = await supabaseClient.from('oficinas').select('*').eq('id', oficinaAtiva).maybeSingle();
+                    if (checkOficina) {
+                        oficinaConfig = {
+                            ...oficinaConfig,
+                            nome_fantasia: checkOficina.nome_fantasia || 'NutriPet',
+                            assistente_nome: checkOficina.assistente_nome || 'Nutrinho',
+                            assistente_avatar_url: checkOficina.assistente_avatar_url || ''
+                        };
+                    }
+                    document.getElementById('user-nome').innerText = oficinaConfig.nome_fantasia;
+                    await window.carregarTudoDoSupabase();
+                } else {
+                    document.getElementById('user-nome').innerText = 'Modo Demonstração';
+                    window.aplicarIdentidadeAssistente();
+                }
+            } catch (e) {
+                console.warn('Erro ao iniciar:', e);
+                window.aplicarIdentidadeAssistente();
+            }
+        };
+
+        window.carregarTudoDoSupabase = async function() {
+            if (!oficinaAtiva) return;
+            window.toggleLoading(true);
+            try {
+                const [cliRes, estRes, servRes, protRes] = await Promise.all([
+                    supabaseClient.from('clientes').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('estoque').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('servicos').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('protocolos_clinicos').select('*').eq('oficina_id', oficinaAtiva).order('sintoma_titulo')
+                ]);
+                db.clientes = cliRes.data || [];
+                db.estoque = estRes.data || [];
+                db.servicos = servRes.data || [];
+                db.protocolos = protRes.data || [];
+                window.aplicarIdentidadeVisual();
+                window.atualizarInterface();
+            } finally {
+                window.toggleLoading(false);
+            }
+        };
+
+        window.aplicarIdentidadeVisual = function() {
+            const titulo = document.getElementById('header-oficina-titulo');
+            if (titulo) titulo.innerText = oficinaConfig.nome_fantasia || 'PETPRO';
+            if (document.getElementById('cfg-nome-fantasia')) document.getElementById('cfg-nome-fantasia').value = oficinaConfig.nome_fantasia || '';
+            window.aplicarIdentidadeAssistente();
+        };
+
+        window.atualizarInterface = function() {
+            const cx = document.getElementById('dash-caixa');
+            if (cx) cx.innerText = esconderCaixa ? 'R$ •••••' : `R$ ${(db.caixa || 0).toFixed(2)}`;
+            const tbPecas = document.getElementById('lista-pecas');
+            if (tbPecas) {
+                tbPecas.innerHTML = db.estoque.map(p => `
+                    <tr class="border-b border-white/5">
+                        <td class="py-2">${escapeHtml(p.desc)} <span class="text-[10px] text-teal-400 block">${escapeHtml(p.principio_ativo || '')}</span></td>
+                        <td class="py-2 text-emerald-400 font-bold">R$ ${Number(p.venda || 0).toFixed(2)}</td>
+                        <td class="py-2">${p.qtd}</td>
+                    </tr>`).join('');
+            }
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.salvarConfigOficina = async function() {
+            if (!oficinaAtiva) return alert('Faça login para salvar no Supabase.');
+            const payload = {
+                nome_fantasia: document.getElementById('cfg-nome-fantasia').value.trim() || 'Pet Shop',
+                assistente_nome: document.getElementById('cfg-assistente-nome').value.trim() || 'Nutrinho',
+                assistente_avatar_url: document.getElementById('cfg-assistente-avatar-url').value.trim() || null
+            };
+            const { error } = await supabaseClient.from('oficinas').update(payload).eq('id', oficinaAtiva);
+            if (error) return alert('Erro ao salvar: ' + error.message);
+            oficinaConfig = { ...oficinaConfig, ...payload };
+            window.aplicarIdentidadeVisual();
+            alert('✅ Configurações salvas!');
+        };
+
+        window.fazerLogout = async function() {
+            await supabaseClient.auth.signOut();
+            window.location.href = 'login.html';
+        };
+
+        // --- ASSISTENTE VIRTUAL COM IA GEMINI + FALLBACK LOCAL ---
+        const PROTOCOLOS_BASE_PADRAO = [
+            { sintoma_titulo: 'Vômito / Enjoo / Náusea', palavras_chave: 'vomito, vomitando, enjoo, nausea, gorfar, refluxo, vomitar', principio_ativo: 'Ondansetrona', especies: 'Cão, Gato', alerta_uso: 'Avaliar hidratação e tempo dos sintomas. Vômitos persistentes exigem veterinário.' },
+            { sintoma_titulo: 'Diarreia / Flora Intestinal', palavras_chave: 'diarreia, fezes moles, intestino, barriga solta, probiotico, gastrite', principio_ativo: 'Probiótico', especies: 'Cão, Gato', alerta_uso: 'Em caso de sangue nas fezes ou apatia, encaminhar ao veterinário.' },
+            { sintoma_titulo: 'Pulgas e Carrapatos', palavras_chave: 'pulga, carrapato, sarna, ectoparasita, bicho, cocando pulga', principio_ativo: 'Sarolaner', especies: 'Cão', alerta_uso: 'Confirmar a faixa de peso exata do animal. Verificar indicação para gatos.' },
+            { sintoma_titulo: 'Coceira / Alergia', palavras_chave: 'coceira, cocando, alergia, dermatite, pele vermelha, lambendo pata', principio_ativo: 'Oclacitinib', especies: 'Cão', alerta_uso: 'Não utilizar em cães com menos de 12 meses ou com infecções graves sem avaliação.' },
+            { sintoma_titulo: 'Vermífugo (Verminose)', palavras_chave: 'verme, vermifugo, verme intestinal, verme chato, barriga inchada', principio_ativo: 'Praziquantel', especies: 'Cão, Gato', alerta_uso: 'Dosagem estritamente conforme o peso corporal do pet.' },
+            { sintoma_titulo: 'Otite / Dor de Ouvido', palavras_chave: 'ouvido, otite, orelha, cocando orelha, mau cheiro ouvido, secrecao', principio_ativo: 'Gentamicina', especies: 'Cão, Gato', alerta_uso: 'Higienizar antes da aplicação; não usar se houver suspeita de perfuração timpânica.' }
+        ];
+
+        function normalizarTextoGuia(txt) {
+            return String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function formatarMarkdownSimples(txt) {
+            return escapeHtml(txt)
+                .replace(/\*\*(.*?)\*\*/g, '<b class="text-white">$1</b>')
+                .replace(/\*(.*?)\*/g, '<i>$1</i>')
+                .replace(/\n/g, '<br>');
+        }
+
+        window.aplicarIdentidadeAssistente = function() {
+            const nome = oficinaConfig.assistente_nome || 'Nutrinho';
+            const avatar = oficinaConfig.assistente_avatar_url || '';
+
+            const h = document.getElementById('assistente-nome-header');
+            if (h) h.innerText = nome;
+            const navLbl = document.getElementById('nav-label-assistente');
+            if (navLbl) navLbl.innerText = nome;
+
+            const imgChat = document.getElementById('assistente-avatar-chat');
+            const fbChat = document.getElementById('assistente-avatar-fallback');
+            if (imgChat && fbChat) {
+                if (avatar) { imgChat.src = avatar; imgChat.classList.remove('hidden'); fbChat.classList.add('hidden'); }
+                else { imgChat.classList.add('hidden'); fbChat.classList.remove('hidden'); }
+            }
+
+            const inpNome = document.getElementById('cfg-assistente-nome');
+            const inpUrl = document.getElementById('cfg-assistente-avatar-url');
+            const prev = document.getElementById('cfg-assistente-avatar-preview');
+            const ph = document.getElementById('cfg-assistente-avatar-ph');
+            if (inpNome) inpNome.value = nome;
+            if (inpUrl) inpUrl.value = avatar;
+            if (prev && ph) {
+                if (avatar) { prev.src = avatar; prev.classList.remove('hidden'); ph.classList.add('hidden'); }
+                else { prev.classList.add('hidden'); ph.classList.remove('hidden'); }
+            }
+            window.iniciarBoasVindasAssistente();
+        };
+
+        window.uploadAvatarAssistente = async function(event) {
+            const file = event.target.files?.[0];
+            if (!file || !oficinaAtiva) return;
+            window.toggleLoading(true);
+            try {
+                const path = `avatares/${oficinaAtiva}/assistente_${Date.now()}.jpg`;
+                const { error } = await supabaseClient.storage.from('petpro-arquivos').upload(path, file, { upsert: true });
+                if (error) throw error;
+                const { data: pub } = supabaseClient.storage.from('petpro-arquivos').getPublicUrl(path);
+                document.getElementById('cfg-assistente-avatar-url').value = pub.publicUrl;
+                const prev = document.getElementById('cfg-assistente-avatar-preview');
+                const ph = document.getElementById('cfg-assistente-avatar-ph');
+                if (prev) { prev.src = pub.publicUrl; prev.classList.remove('hidden'); }
+                if (ph) ph.classList.add('hidden');
+                alert('✅ Avatar enviado! Clique em "Salvar Dados do Pet Shop".');
+            } catch (err) {
+                alert('Erro ao enviar avatar: ' + err.message);
+            } finally {
+                window.toggleLoading(false);
+            }
+        };
+
+        window.iniciarBoasVindasAssistente = function() {
+            const box = document.getElementById('chat-assistente-mensagens');
+            if (!box || box.children.length > 0) return;
+            const nome = oficinaConfig.assistente_nome || 'Nutrinho';
+            box.innerHTML = `<div class="flex gap-3 items-start max-w-2xl">
+                <div class="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0 border border-teal-500/30"><i data-lucide="bot" size="16"></i></div>
+                <div class="bg-white/5 border border-white/10 rounded-2xl rounded-tl-none p-4 text-xs text-slate-200 leading-relaxed">
+                    Olá! Eu sou o <b class="text-teal-300">${escapeHtml(nome)}</b> com <b>IA Gemini</b> integrada ao seu estoque. Me conte o que o cliente relatou (espécie, peso, idade e sintoma) que eu analiso e sugiro as opções ideais do seu pet shop!
+                </div>
+            </div>`;
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.enviarMensagemAssistente = function(event) {
+            event.preventDefault();
+            const inp = document.getElementById('chat-assistente-input');
+            const texto = inp.value.trim();
+            if (!texto) return;
+            inp.value = '';
+            window.perguntarAssistente(texto);
+        };
+
+        window.responderFallbackLocal = function(texto, box) {
+            const termo = normalizarTextoGuia(texto);
+            const listaProtocolos = (db.protocolos && db.protocolos.length > 0) ? db.protocolos : PROTOCOLOS_BASE_PADRAO;
+
+            const encontrados = listaProtocolos.filter(p => {
+                const palavras = String(p.palavras_chave || '').split(',').map(w => normalizarTextoGuia(w.trim())).filter(Boolean);
+                const tit = normalizarTextoGuia(p.sintoma_titulo);
+                const ativo = normalizarTextoGuia(p.principio_ativo);
+                return palavras.some(w => termo.includes(w)) || termo.includes(ativo) || termo.includes(tit);
+            });
+
+            if (encontrados.length === 0) {
+                box.innerHTML += `<div class="flex gap-3 items-start max-w-2xl">
+                    <div class="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0 border border-teal-500/30"><i data-lucide="bot" size="16"></i></div>
+                    <div class="bg-white/5 border border-white/10 rounded-2xl rounded-tl-none p-4 text-xs text-slate-300">
+                        <span class="text-[9px] uppercase font-bold text-amber-300 block mb-1">Modo Offline (Fallback Local)</span>
+                        Não encontrei um protocolo local para <b>"${escapeHtml(texto)}"</b>.
+                    </div>
+                </div>`;
+            } else {
+                const cardsHtml = encontrados.map(prot => {
+                    const ativoNorm = normalizarTextoGuia(prot.principio_ativo);
+                    const medsEstoque = (db.estoque || []).filter(e => e.principio_ativo && normalizarTextoGuia(e.principio_ativo).includes(ativoNorm));
+                    const medsHtml = medsEstoque.length > 0
+                        ? medsEstoque.map(m => `<div class="bg-black/40 p-2 rounded-xl border border-white/10 mt-2 text-xs text-white">${escapeHtml(m.desc)} • Est: <b>${m.qtd}</b> • R$ ${Number(m.venda || 0).toFixed(2)}</div>`).join('')
+                        : `<p class="text-[11px] text-amber-300 mt-2">Sem produto com ativo <b>${escapeHtml(prot.principio_ativo)}</b> no estoque.</p>`;
+                    return `<div class="bg-white/5 border border-teal-500/20 rounded-2xl p-4 space-y-1">
+                        <span class="text-[9px] uppercase font-bold text-amber-300 block">Modo Offline (Fallback Local)</span>
+                        <p class="text-xs font-black text-teal-300 uppercase">${escapeHtml(prot.sintoma_titulo)}</p>
+                        <p class="text-[11px] text-slate-300">Princípio ativo: <b class="text-white">${escapeHtml(prot.principio_ativo)}</b></p>
+                        ${medsHtml}
+                    </div>`;
+                }).join('');
+                box.innerHTML += `<div class="flex gap-3 items-start max-w-3xl">
+                    <div class="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0 border border-teal-500/30"><i data-lucide="bot" size="16"></i></div>
+                    <div class="flex-1 space-y-2">${cardsHtml}</div>
+                </div>`;
+            }
+        };
+
+        window.perguntarAssistente = async function(texto) {
+            const box = document.getElementById('chat-assistente-mensagens');
+            if (!box) return;
+            box.innerHTML += `<div class="flex justify-end"><div class="bg-teal-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-xs font-semibold max-w-md shadow">${escapeHtml(texto)}</div></div>`;
+            const idDigitando = 'typing-' + Date.now();
+            box.innerHTML += `<div id="${idDigitando}" class="flex gap-3 items-center text-xs text-teal-300"><i data-lucide="loader-2" class="animate-spin" size="14"></i> ${escapeHtml(oficinaConfig.assistente_nome || 'Nutrinho')} (Gemini) está analisando...</div>`;
+            box.scrollTop = box.scrollHeight;
+            if (window.lucide) lucide.createIcons();
+
+            try {
+                if (!oficinaAtiva) throw new Error("Usuário não autenticado.");
+
+                const { data, error } = await supabaseClient.functions.invoke('assistente-vet', {
+                    body: {
+                        pergunta: texto,
+                        oficina_id: oficinaAtiva,
+                        assistente_nome: oficinaConfig.assistente_nome || 'Nutrinho',
+                        nome_fantasia: oficinaConfig.nome_fantasia || 'NutriPet'
+                    }
+                });
+
+                document.getElementById(idDigitando)?.remove();
+
+                if (error || !data?.resposta) {
+                    throw new Error(error?.message || data?.error || 'Falha na Edge Function');
+                }
+
+                box.innerHTML += `<div class="flex gap-3 items-start max-w-3xl">
+                    <div class="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0 border border-teal-500/30"><i data-lucide="sparkles" size="16"></i></div>
+                    <div class="bg-white/5 border border-teal-500/20 rounded-2xl rounded-tl-none p-4 text-xs text-slate-200 leading-relaxed">
+                        <span class="text-[9px] uppercase font-bold text-teal-300 block mb-1">Gemini AI • Estoque Integrado</span>
+                        ${formatarMarkdownSimples(data.resposta)}
+                    </div>
+                </div>`;
+            } catch (err) {
+                console.warn('Gemini indisponível, usando fallback local:', err.message);
+                document.getElementById(idDigitando)?.remove();
+                window.responderFallbackLocal(texto, box);
+            }
+
+            box.scrollTop = box.scrollHeight;
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.abrirModalProtocolos = function() {
+            window.renderListaProtocolosModal();
+            window.abrirModal('modal-protocolos');
+        };
+
+        window.renderListaProtocolosModal = function() {
+            const box = document.getElementById('lista-protocolos-modal');
+            if (!box) return;
+            if (!db.protocolos || db.protocolos.length === 0) {
+                box.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Nenhum protocolo salvo ainda no banco.</p>`;
+                return;
+            }
+            box.innerHTML = db.protocolos.map(p => `
+                <div class="bg-black/30 p-3 rounded-xl border border-white/5 flex justify-between items-center gap-3 text-xs">
+                    <div class="min-w-0">
+                        <p class="font-bold text-white truncate">${escapeHtml(p.sintoma_titulo)} • <span class="text-teal-300">${escapeHtml(p.principio_ativo)}</span></p>
+                        <p class="text-[10px] text-slate-400 truncate">${escapeHtml(p.palavras_chave)}</p>
+                    </div>
+                    <button onclick="window.excluirProtocolo('${p.id}')" class="text-slate-400 hover:text-red-500 shrink-0"><i data-lucide="trash-2" size="15"></i></button>
+                </div>`).join('');
+            if (window.lucide) lucide.createIcons();
+        };
+
+        window.salvarProtocolo = async function(event) {
+            event.preventDefault();
+            if (!oficinaAtiva) return alert('Faça login para salvar protocolos.');
+            const payload = {
+                oficina_id: oficinaAtiva,
+                sintoma_titulo: document.getElementById('prot-titulo').value.trim(),
+                principio_ativo: document.getElementById('prot-ativo').value.trim(),
+                palavras_chave: document.getElementById('prot-palavras').value.trim(),
+                especies: document.getElementById('prot-especies').value.trim() || 'Cão, Gato',
+                alerta_uso: document.getElementById('prot-alerta').value.trim() || null
+            };
+            const { error } = await supabaseClient.from('protocolos_clinicos').insert([payload]);
+            if (error) return alert('Erro ao salvar protocolo: ' + error.message);
+            document.getElementById('prot-titulo').value = '';
+            document.getElementById('prot-ativo').value = '';
+            document.getElementById('prot-palavras').value = '';
+            document.getElementById('prot-alerta').value = '';
+            await window.carregarTudoDoSupabase();
+            window.renderListaProtocolosModal();
+        };
+
+        window.excluirProtocolo = async function(id) {
+            if (!confirm('Remover este protocolo?')) return;
+            const { error } = await supabaseClient.from('protocolos_clinicos').delete().eq('id', id).eq('oficina_id', oficinaAtiva);
+            if (error) return alert('Erro ao excluir: ' + error.message);
+            await window.carregarTudoDoSupabase();
+            window.renderListaProtocolosModal();
+        };
+    </script>
+</body>
+</html>
