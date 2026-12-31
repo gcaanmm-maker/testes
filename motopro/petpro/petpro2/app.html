@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PetPro App - Balanço, Consulta, Vendas & CRM</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #e2e8f0; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        .view-content { display: none; padding-bottom: 110px; }
+        .view-content.active { display: block; }
+        .nav-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #64748b; font-size: 9px; font-weight: 800; width: 20%; padding: 10px 0; transition: color 0.15s; text-transform: uppercase; letter-spacing: 0.02em; }
+        .nav-btn.active { color: #10b981; }
+        .glass { background: rgba(30, 41, 59, 0.72); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 14px); }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden bg-slate-900 relative">
+
+    <!-- SCANNER GLOBAL (QR CODE E CÓDIGO DE BARRAS) -->
+    <div id="modal-scanner" class="hidden fixed inset-0 z-[110] bg-black/95 flex flex-col items-center justify-center p-4 backdrop-blur-sm">
+        <div class="w-full max-w-sm text-center mb-4">
+            <h3 class="text-xl font-black text-white italic flex items-center justify-center gap-2"><i data-lucide="scan-line" class="text-emerald-400"></i> Escanear Código</h3>
+            <p class="text-xs text-slate-400 mt-1" id="scanner-subtitulo">Aponte a câmera para o QR Code ou código de barras</p>
+        </div>
+        <div id="reader" class="w-full max-w-sm rounded-2xl overflow-hidden border-2 border-emerald-500 bg-black shadow-[0_0_25px_rgba(16,185,129,0.3)]"></div>
+        <button onclick="fecharScanner()" class="mt-6 bg-slate-800 border border-white/10 hover:bg-slate-700 text-white p-4 rounded-xl w-full max-w-sm font-black uppercase text-sm shadow-lg flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="camera-off"></i> Cancelar e Fechar
+        </button>
+    </div>
+
+    <!-- TELA DE LOGIN -->
+    <div id="login-screen" class="absolute inset-0 z-[90] bg-slate-900 flex items-center justify-center p-6">
+        <div class="glass w-full max-w-sm rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+            <div class="absolute top-[-20%] left-[-20%] w-48 h-48 bg-emerald-600/20 rounded-full blur-[60px]"></div>
+            <div class="flex flex-col items-center gap-3 mb-8 relative z-10">
+                <div class="p-3 bg-emerald-500 rounded-xl shadow-lg shadow-emerald-500/30">
+                    <i data-lucide="paw-print" class="text-white" size="28"></i>
+                </div>
+                <h1 class="text-3xl font-black tracking-tighter italic text-white">PETPRO<span class="text-emerald-400 text-sm ml-1">APP</span></h1>
+                <p class="text-[11px] text-slate-400 text-center">PDV Rápido • Balanço • Pedidos do Site • CRM</p>
+            </div>
+
+            <form onsubmit="fazerLoginApp(event)" class="space-y-4 relative z-10">
+                <div>
+                    <label class="text-[10px] font-bold text-slate-300 uppercase block mb-1">E-mail</label>
+                    <input type="email" id="login-email" required autocomplete="email" class="w-full bg-black/40 text-white border border-white/10 rounded-xl p-4 outline-none text-sm focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-300 uppercase block mb-1">Senha</label>
+                    <input type="password" id="login-senha" required autocomplete="current-password" class="w-full bg-black/40 text-white border border-white/10 rounded-xl p-4 outline-none text-sm focus:border-emerald-500">
+                </div>
+                <button type="submit" id="btn-login" class="w-full bg-emerald-600 hover:bg-emerald-500 p-4 rounded-xl font-black text-sm uppercase text-white shadow-lg mt-2 flex items-center justify-center gap-2 transition-colors">
+                    Entrar <i data-lucide="arrow-right" size="18"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- LOADING GLOBAL -->
+    <div id="loading-screen" class="hidden absolute inset-0 z-[120] bg-slate-900/90 backdrop-blur-sm flex flex-col items-center justify-center">
+        <i data-lucide="loader-2" class="animate-spin text-emerald-400 mb-3" size="40"></i>
+        <p class="text-white font-bold text-sm">Sincronizando Supabase...</p>
+    </div>
+
+    <!-- APP PRINCIPAL -->
+    <div id="app-screen" class="hidden flex-col h-full w-full">
+        
+        <header class="bg-slate-800 border-b border-white/10 p-3.5 flex items-center justify-between z-10 shrink-0 shadow-md">
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="p-1.5 bg-emerald-500 rounded-lg shrink-0"><i data-lucide="paw-print" class="text-white" size="16"></i></div>
+                <h1 id="app-loja-titulo" class="text-base font-black tracking-tighter italic text-white truncate">PETPRO<span class="text-emerald-400 text-[10px] ml-1">APP</span></h1>
+            </div>
+            <div class="flex items-center gap-2.5 shrink-0">
+                <span id="header-user-nome" class="text-[10px] font-bold text-slate-300 uppercase max-w-[110px] truncate"></span>
+                <div id="status-online" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-4" id="main-area">
+
+            <!-- 1. HOME -->
+            <section id="view-home" class="view-content active space-y-4">
+                <div class="bg-gradient-to-r from-slate-800 to-slate-700 p-5 rounded-2xl text-white shadow-lg border border-white/5 relative overflow-hidden">
+                    <div class="absolute right-[-10px] top-[-10px] opacity-10"><i data-lucide="paw-print" size="100"></i></div>
+                    <h2 class="text-[10px] font-bold uppercase tracking-wider mb-1 text-emerald-400">PetPro Operacional</h2>
+                    <p class="text-sm font-black mb-3">Conectado em Tempo Real</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="fazerLogoutApp()" class="bg-red-500/20 text-red-400 hover:bg-red-500 hover:text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5">
+                            <i data-lucide="log-out" size="14"></i> Sair
+                        </button>
+                        <button id="btn-instalar-pwa" onclick="instalarAppPWA()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 shadow-lg">
+                            <i data-lucide="download" size="14"></i> Instalar App
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Saldo em Caixa & Pendentes -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="glass p-3.5 rounded-2xl border-l-4 border-emerald-500">
+                        <div class="flex justify-between items-center">
+                            <p class="text-[9px] font-bold text-slate-400 uppercase">Caixa</p>
+                            <button onclick="toggleOlhoCaixaApp()" class="text-slate-400 hover:text-white"><i data-lucide="eye" size="13"></i></button>
+                        </div>
+                        <h3 class="text-lg font-black text-white mt-0.5" id="kpi-caixa">R$ 0,00</h3>
+                    </div>
+                    <div class="glass p-3.5 rounded-2xl border-l-4 border-red-500">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase">Pendente / Fiado</p>
+                        <h3 class="text-lg font-black text-red-400 mt-0.5" id="kpi-pendente">R$ 0,00</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="glass p-3.5 rounded-2xl border-l-4 border-teal-500">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase">Produtos / Meds</p>
+                        <h3 class="text-xl font-black text-white mt-0.5" id="kpi-produtos">0</h3>
+                    </div>
+                    <div class="glass p-3.5 rounded-2xl border-l-4 border-blue-500">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase">Tutores</p>
+                        <h3 class="text-xl font-black text-white mt-0.5" id="kpi-tutores">0</h3>
+                    </div>
+                </div>
+
+                <!-- Atalhos Rápidos -->
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button onclick="switchView('consulta'); abrirScanner('consulta')" class="glass p-3.5 rounded-2xl flex flex-col items-center gap-1.5 text-center hover:bg-white/10 transition-colors border border-teal-500/20">
+                        <i data-lucide="tag" class="text-teal-400" size="20"></i>
+                        <span class="text-[10px] font-bold text-white uppercase leading-tight">Consultar Preço</span>
+                    </button>
+                    <button onclick="switchView('balanco'); abrirScanner('balanco')" class="glass p-3.5 rounded-2xl flex flex-col items-center gap-1.5 text-center hover:bg-white/10 transition-colors border border-amber-500/20">
+                        <i data-lucide="scan-line" class="text-amber-400" size="20"></i>
+                        <span class="text-[10px] font-bold text-white uppercase leading-tight">Bipar Balanço</span>
+                    </button>
+                    <button onclick="switchView('venda')" class="glass p-3.5 rounded-2xl flex flex-col items-center gap-1.5 text-center hover:bg-white/10 transition-colors border border-emerald-500/20">
+                        <i data-lucide="shopping-bag" class="text-emerald-400" size="20"></i>
+                        <span class="text-[10px] font-bold text-white uppercase leading-tight">Nova Venda</span>
+                    </button>
+                </div>
+
+                <!-- Alertas de Estoque Baixo -->
+                <div class="glass p-4 rounded-2xl border-l-4 border-yellow-500 space-y-2">
+                    <h3 class="text-[10px] font-bold text-yellow-400 uppercase flex items-center gap-1.5"><i data-lucide="alert-triangle" size="14"></i> Alertas de Estoque</h3>
+                    <div id="home-alertas-estoque" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+                </div>
+
+                <!-- Alertas de Validade (30 dias) -->
+                <div class="glass p-4 rounded-2xl border-l-4 border-orange-500 space-y-2">
+                    <h3 class="text-[10px] font-bold text-orange-400 uppercase flex items-center gap-1.5"><i data-lucide="calendar-clock" size="14"></i> Validades (30 dias)</h3>
+                    <div id="home-alertas-validade" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+                </div>
+            </section>
+
+            <!-- 2. CONSULTA DE PREÇO & PRINCÍPIO ATIVO -->
+            <section id="view-consulta" class="view-content space-y-4">
+                <h2 class="text-xl font-black italic text-white flex items-center gap-2"><i data-lucide="tag" class="text-teal-400"></i> Consulta de Preço</h2>
+                <p class="text-xs text-slate-400">Bipe o código ou busque por nome, princípio ativo ou faixa de peso.</p>
+
+                <div class="flex gap-2">
+                    <div class="flex-1 bg-black/40 border border-white/15 rounded-xl px-3 py-2.5 flex items-center gap-2">
+                        <i data-lucide="search" class="text-slate-400 shrink-0" size="16"></i>
+                        <input type="text" id="consulta-busca" oninput="filtrarConsultaPreco()" placeholder="Nome, princípio ativo, código..." class="w-full bg-transparent outline-none text-sm text-white">
+                    </div>
+                    <button onclick="abrirScanner('consulta')" class="bg-teal-600 hover:bg-teal-500 px-4 rounded-xl text-white shadow-lg flex items-center justify-center shrink-0">
+                        <i data-lucide="camera" size="20"></i>
+                    </button>
+                </div>
+
+                <div id="consulta-detalhe" class="hidden glass p-4 rounded-2xl border-l-4 border-teal-400 space-y-3"></div>
+                <div id="consulta-lista" class="space-y-2.5"></div>
+            </section>
+
+            <!-- 3. BALANÇO DE ESTOQUE -->
+            <section id="view-balanco" class="view-content space-y-4">
+                <h2 class="text-xl font-black italic text-white flex items-center gap-2"><i data-lucide="scan-line" class="text-amber-400"></i> Balanço de Estoque</h2>
+                <p class="text-xs text-slate-400">Atualize rapidamente quantidades e validade direto no Supabase.</p>
+
+                <button onclick="abrirScanner('balanco')" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 p-4 rounded-xl font-black text-sm uppercase shadow-lg flex justify-center items-center gap-2 transition-colors">
+                    <i data-lucide="camera" size="20"></i> Bipar Código do Produto
+                </button>
+
+                <div class="bg-black/40 border border-white/15 rounded-xl px-3 py-2.5 flex items-center gap-2">
+                    <i data-lucide="search" class="text-slate-400 shrink-0" size="16"></i>
+                    <input type="text" id="balanco-busca-manual" oninput="filtrarBalancoManual()" placeholder="Ou buscar produto manualmente..." class="w-full bg-transparent outline-none text-xs text-white">
+                </div>
+                <div id="balanco-sugestoes" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+
+                <div id="card-item-lido" class="hidden glass p-5 rounded-2xl border-l-4 border-amber-400 space-y-4">
+                    <div class="flex items-center gap-3 border-b border-white/10 pb-3">
+                        <img id="balanco-foto" src="" class="hidden w-14 h-14 rounded-xl object-cover border border-white/10 shrink-0">
+                        <div id="balanco-foto-ph" class="w-14 h-14 rounded-xl bg-white/5 flex items-center justify-center text-slate-500 shrink-0"><i data-lucide="package" size="22"></i></div>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-black text-base text-white leading-tight truncate" id="balanco-nome">Nome</p>
+                            <p class="text-[10px] text-teal-300 font-bold mt-0.5 truncate" id="balanco-ativo"></p>
+                            <span class="bg-white/10 text-slate-300 px-1.5 py-0.5 rounded text-[9px] font-mono" id="balanco-cod">COD</span>
+                        </div>
+                    </div>
+                    <input type="hidden" id="balanco-id">
+
+                    <div class="grid grid-cols-2 gap-2 bg-black/30 p-3 rounded-xl border border-white/5 text-center">
+                        <div>
+                            <p class="text-[9px] text-slate-400 uppercase font-bold">Custo</p>
+                            <p class="text-xs font-bold text-slate-200" id="balanco-custo">R$ 0,00</p>
+                        </div>
+                        <div>
+                            <p class="text-[9px] text-slate-400 uppercase font-bold">Venda</p>
+                            <p class="text-xs font-bold text-emerald-400" id="balanco-venda">R$ 0,00</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-300 uppercase block mb-1 text-center">Quantidade Contada (Atual: <span id="balanco-qtd-atual" class="text-white"></span>)</label>
+                            <input type="number" step="0.01" id="balanco-nova-qtd" class="w-full bg-black/50 text-white border border-white/20 rounded-xl p-4 text-center text-3xl font-black outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Validade (Opcional)</label>
+                            <input type="date" id="balanco-validade" class="w-full bg-black/50 text-white border border-white/15 rounded-xl p-3 text-xs outline-none">
+                        </div>
+                        <button onclick="salvarBalancoNuvem()" class="w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-xl font-black text-sm uppercase text-white shadow-lg flex items-center justify-center gap-2 transition-colors">
+                            <i data-lucide="check-circle" size="20"></i> Salvar no Estoque
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. VENDA RÁPIDA (PDV) -->
+            <section id="view-venda" class="view-content space-y-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xl font-black italic text-white flex items-center gap-2"><i data-lucide="shopping-bag" class="text-emerald-400"></i> Venda Rápida</h2>
+                    <button onclick="limparCarrinhoVenda()" class="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase">Limpar</button>
+                </div>
+
+                <!-- Importar Pedido do Site por Código -->
+                <div class="flex gap-2 items-center bg-teal-500/10 border border-teal-500/30 p-2.5 rounded-xl">
+                    <i data-lucide="globe" class="text-teal-400 shrink-0" size="16"></i>
+                    <input type="text" id="app-codigo-site" placeholder="Código do site (Ex: PET-4821)..." class="flex-1 bg-transparent text-white text-xs outline-none uppercase font-mono placeholder-teal-200/50">
+                    <button type="button" onclick="importarPedidoSiteApp()" class="bg-teal-600 hover:bg-teal-500 text-white px-3 py-1.5 rounded-lg text-[10px] font-black uppercase shrink-0">Importar</button>
+                </div>
+
+                <!-- Painel de Pedidos Pendentes do Site -->
+                <div id="painel-pedidos-site-app" class="hidden glass p-3 rounded-2xl border border-emerald-500/30 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-black text-emerald-400 uppercase flex items-center gap-1.5"><i data-lucide="bell" size="13"></i> Pedidos do Site Pendentes</span>
+                        <button onclick="carregarPedidosSite()" class="text-[10px] text-slate-300"><i data-lucide="refresh-cw" size="12"></i></button>
+                    </div>
+                    <div id="lista-pedidos-site-app" class="space-y-2"></div>
+                </div>
+
+                <!-- Tutor / Pet -->
+                <div class="glass p-3.5 rounded-2xl space-y-2">
+                    <label class="text-[9px] font-bold text-slate-400 uppercase block">Tutor (Deixe vazio para Venda Balcão)</label>
+                    <select id="venda-tutor" onchange="carregarPetTutor()" class="w-full bg-black/50 text-white border border-white/15 rounded-xl p-2.5 text-xs outline-none [&>option]:text-black"></select>
+                    <input type="text" id="venda-pet-nome" placeholder="Nome do Pet / Raça (Opcional)" class="w-full bg-black/50 text-white border border-white/15 rounded-xl p-2.5 text-xs outline-none">
+                </div>
+
+                <!-- Adicionar Item -->
+                <div class="glass p-3.5 rounded-2xl space-y-3">
+                    <button onclick="abrirScanner('venda')" class="w-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 p-3 rounded-xl text-xs font-black uppercase flex justify-center items-center gap-2 transition-colors" id="btn-scanner-venda">
+                        <i data-lucide="scan-line" size="16"></i> Bipar Produto na Venda
+                    </button>
+
+                    <div class="space-y-2">
+                        <input type="text" id="venda-busca-item" oninput="filtrarSelectVenda()" placeholder="🔍 Buscar produto, princípio ativo ou serviço..." class="w-full bg-black/40 text-white border border-white/15 rounded-xl p-2.5 text-xs outline-none">
+                        <select id="venda-item-select" onchange="atualizarPreviewVenda()" class="w-full bg-black/50 text-white border border-white/15 rounded-xl p-2.5 text-xs outline-none [&>option]:text-black"></select>
+                        <div id="venda-item-preview" class="hidden flex items-center gap-2.5 bg-black/30 p-2 rounded-xl border border-white/10 text-xs"></div>
+
+                        <div class="flex gap-2">
+                            <input type="number" id="venda-qtd-add" value="1" min="0.01" step="0.01" class="w-20 bg-black/50 text-white border border-white/20 rounded-xl p-2.5 text-sm outline-none text-center font-bold" placeholder="Qtd">
+                            <button onclick="adicionarItemVenda()" class="flex-1 bg-blue-600 hover:bg-blue-500 rounded-xl text-white font-black text-xs uppercase flex justify-center items-center gap-1.5 shadow-lg transition-colors">
+                                <i data-lucide="plus" size="16"></i> Adicionar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Carrinho -->
+                <div class="glass p-3.5 rounded-2xl space-y-2.5">
+                    <div class="flex justify-between items-center border-b border-white/10 pb-2">
+                        <span class="text-[10px] font-bold text-slate-300 uppercase">Itens do Carrinho (<span id="venda-qtd-itens">0</span>)</span>
+                        <span class="text-base font-black text-emerald-400" id="venda-total-tela">R$ 0,00</span>
+                    </div>
+                    <div id="venda-lista-itens" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+                    <div class="flex justify-between items-center pt-2 border-t border-white/10 text-xs">
+                        <span class="font-bold text-slate-300 uppercase text-[10px]">Desconto (R$)</span>
+                        <input type="number" step="0.01" min="0" id="venda-desconto" value="0" oninput="renderItensVenda()" class="w-24 bg-black/50 text-white border border-white/20 rounded-lg p-1.5 text-right font-bold outline-none">
+                    </div>
+                </div>
+
+                <!-- Pagamento -->
+                <div class="glass p-4 rounded-2xl border-l-4 border-emerald-500 space-y-3">
+                    <div class="flex justify-between items-center border-b border-white/10 pb-2">
+                        <h4 class="text-xs font-bold text-emerald-400 uppercase flex items-center gap-1"><i data-lucide="credit-card" size="14"></i> Pagamento</h4>
+                        <span id="pgto-status-valida" class="text-[10px] font-bold text-slate-300">Total: R$ 0,00</span>
+                    </div>
+
+                    <div id="pgto-modo-simples" class="space-y-2.5">
+                        <select id="venda-metodo-unico" onchange="verificarPixUI()" class="w-full bg-black/50 text-white border border-white/20 rounded-xl p-3 text-sm outline-none font-bold [&>option]:text-black">
+                            <option value="PIX">⚡ PIX</option>
+                            <option value="Dinheiro">💵 Dinheiro</option>
+                            <option value="Débito">💳 Cartão de Débito</option>
+                            <option value="Crédito">💳 Cartão de Crédito</option>
+                            <option value="Crédito Loja">🏠 Fiado (Pendente)</option>
+                        </select>
+                        <div id="area-botao-pix">
+                            <button type="button" onclick="gerarQrCodePix()" class="w-full bg-teal-600 hover:bg-teal-500 text-white p-3 rounded-xl text-xs font-black uppercase flex items-center justify-center gap-2 shadow-lg transition-colors">
+                                <i data-lucide="qr-code" size="16"></i> Gerar QR Code PIX
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="alternarModoPagamento()" id="btn-toggle-multi-pgto" class="text-[10px] text-blue-400 font-bold underline">
+                        Dividir em múltiplos métodos
+                    </button>
+
+                    <div id="pgto-modo-multi" class="hidden space-y-2.5">
+                        <div class="flex gap-2">
+                            <select id="multi-pgto-metodo" class="flex-1 bg-black/50 text-white border border-white/20 rounded-lg p-2.5 text-xs outline-none [&>option]:text-black">
+                                <option value="PIX">PIX</option>
+                                <option value="Dinheiro">Dinheiro</option>
+                                <option value="Débito">Débito</option>
+                                <option value="Crédito">Crédito</option>
+                                <option value="Crédito Loja">Fiado</option>
+                            </select>
+                            <input type="number" id="multi-pgto-valor" step="0.01" placeholder="R$" class="w-24 bg-black/50 text-white border border-white/20 rounded-lg p-2.5 text-xs outline-none text-center">
+                            <button type="button" onclick="adicionarPagamentoMulti()" class="bg-emerald-600 px-3.5 rounded-lg text-white font-bold"><i data-lucide="plus" size="16"></i></button>
+                        </div>
+                        <div id="lista-multi-pagamentos" class="space-y-1.5"></div>
+                    </div>
+
+                    <button onclick="finalizarVendaApp()" class="w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-xl font-black text-sm uppercase text-white shadow-lg flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="check-circle" size="18"></i> Finalizar Venda
+                    </button>
+                </div>
+
+                <!-- Últimas Vendas (Com Avanço 1 Clique & WhatsApp) -->
+                <div class="glass p-3.5 rounded-2xl space-y-2">
+                    <h4 class="text-[10px] font-bold text-slate-400 uppercase">Últimos Atendimentos / Vendas</h4>
+                    <div id="lista-ultimas-vendas" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- 5. CRM ATIVO (ALERTAS DE RECOMPRA / RETORNO) -->
+            <section id="view-crm" class="view-content space-y-4">
+                <h2 class="text-xl font-black italic text-white flex items-center gap-2"><i data-lucide="repeat" class="text-emerald-400"></i> CRM Ativo</h2>
+                <p class="text-xs text-slate-400">Lembretes automáticos de recompra e retorno de medicamentos/rações.</p>
+                <div id="lista-crm-app" class="space-y-2.5"></div>
+            </section>
+
+        </main>
+
+        <!-- BARRA INFERIOR (5 ABAS) -->
+        <nav class="bg-slate-900 border-t border-white/10 flex justify-between px-1 pb-safe fixed bottom-0 w-full z-20">
+            <button onclick="switchView('home')" id="btn-view-home" class="nav-btn active"><i data-lucide="home" size="18"></i> Home</button>
+            <button onclick="switchView('consulta')" id="btn-view-consulta" class="nav-btn"><i data-lucide="tag" size="18"></i> Preço</button>
+            <button onclick="switchView('balanco')" id="btn-view-balanco" class="nav-btn"><i data-lucide="scan-line" size="18"></i> Balanço</button>
+            <button onclick="switchView('venda')" id="btn-view-venda" class="nav-btn"><i data-lucide="shopping-bag" size="18"></i> Venda</button>
+            <button onclick="switchView('crm')" id="btn-view-crm" class="nav-btn"><i data-lucide="repeat" size="18"></i> CRM</button>
+        </nav>
+    </div>
+
+    <!-- MODAL PIX -->
+    <div id="modal-pix" class="hidden fixed inset-0 bg-slate-900/95 z-[115] flex flex-col items-center justify-center p-6 backdrop-blur-md">
+        <div class="glass w-full max-w-sm rounded-3xl p-6 relative flex flex-col items-center">
+            <button onclick="document.getElementById('modal-pix').classList.add('hidden')" class="absolute right-4 top-4 text-slate-400 hover:text-white"><i data-lucide="x"></i></button>
+            <h3 class="text-xl font-black italic text-white flex items-center gap-2 mb-1"><i data-lucide="zap" class="text-teal-400"></i> Pagamento PIX</h3>
+            <p id="pix-valor-lbl" class="text-xs font-bold text-emerald-400 mb-4"></p>
+            <div class="bg-white p-4 rounded-2xl mb-5 shadow-[0_0_20px_rgba(45,212,191,0.3)] flex items-center justify-center">
+                <img id="pix-qrcode-img" src="" alt="QR Code PIX" class="w-48 h-48 object-contain">
+            </div>
+            <div class="w-full">
+                <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">PIX Copia e Cola</label>
+                <div class="flex gap-2">
+                    <input type="text" id="pix-copia-cola" readonly class="flex-1 bg-black/50 text-white border border-white/20 rounded-xl p-3 text-xs outline-none font-mono">
+                    <button onclick="copiarPix()" class="bg-teal-500 px-4 rounded-xl text-white font-bold flex items-center justify-center shadow-lg hover:bg-teal-400"><i data-lucide="copy" size="16"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://jyvpxoeunpukgsrnahno.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_ta7s9OFWGEdzcnuy5qhh1A_YAZa37L3';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let oficinaAtiva = null;
+        let esconderCaixa = localStorage.getItem('petpro_ocultar_caixa') === 'true';
+        let oficinaConfig = { nome_fantasia: 'PetPro', cidade: 'Montes Claros', chave_pix: '', logo_url: '' };
+        let db = { clientes: [], estoque: [], servicos: [], atendimentos: [], movimentacoes: [], lembretes: [], pedidosSite: [] };
+        let tempItensVenda = [];
+        let tempPagamentosVenda = [];
+        let pedidoSiteImportadoId = null;
+        let eMultiPagamento = false;
+        let html5QrCode = null;
+        let scannerModo = '';
+        let realtimeTimeout = null;
+        let deferredPromptPWA = null;
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPromptPWA = e;
+            document.getElementById('btn-instalar-pwa')?.classList.remove('hidden');
+        });
+        async function instalarAppPWA() {
+            if (!deferredPromptPWA) return;
+            deferredPromptPWA.prompt();
+            await deferredPromptPWA.userChoice;
+            deferredPromptPWA = null;
+            document.getElementById('btn-instalar-pwa')?.classList.add('hidden');
+        }
+
+        window.onload = async () => {
+            lucide.createIcons();
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session?.user) await inicializarApp(session.user);
+        };
+
+        async function fazerLoginApp(event) {
+            if (event) event.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const senha = document.getElementById('login-senha').value;
+            const btn = document.getElementById('btn-login');
+            if (!email || !senha) return alert("Preencha e-mail e senha.");
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="animate-spin"></i> Entrando...`;
+            lucide.createIcons();
+
+            const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
+            if (error) {
+                alert("Erro ao logar: " + error.message);
+                btn.disabled = false;
+                btn.innerHTML = `Entrar <i data-lucide="arrow-right" size="18"></i>`;
+                lucide.createIcons();
+            } else {
+                await inicializarApp(data.user);
+            }
+        }
+
+        async function fazerLogoutApp() {
+            await supabaseClient.auth.signOut();
+            window.location.reload();
+        }
+
+        async function inicializarApp(user) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            document.getElementById('app-screen').style.display = 'flex';
+            try {
+                oficinaAtiva = user.id;
+                const { data: ofData } = await supabaseClient.from('oficinas').select('*').eq('id', oficinaAtiva).maybeSingle();
+                if (ofData) {
+                    oficinaConfig = { ...oficinaConfig, ...ofData };
+                    document.getElementById('app-loja-titulo').innerText = (oficinaConfig.nome_fantasia || 'PETPRO').toUpperCase();
+                }
+                document.getElementById('header-user-nome').innerText = oficinaConfig.nome_fantasia || user.email.split('@')[0];
+
+                await carregarTudoDoSupabase(false);
+                configurarRealtime();
+                verificarPixUI();
+            } catch (err) {
+                alert("Erro ao iniciar app: " + err.message);
+            }
+        }
+
+        function toggleLoading(show) {
+            const el = document.getElementById('loading-screen');
+            el.classList.toggle('hidden', !show);
+            el.classList.toggle('flex', show);
+        }
+
+        function configurarRealtime() {
+            if (!oficinaAtiva) return;
+            const canal = supabaseClient.channel(`petpro-app-${oficinaAtiva}`);
+            ['estoque', 'servicos', 'clientes', 'atendimentos', 'caixa_movimentacoes', 'lembretes_recompra', 'pedidos_site'].forEach(tabela => {
+                canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela, filter: `oficina_id=eq.${oficinaAtiva}` }, () => {
+                    if (realtimeTimeout) clearTimeout(realtimeTimeout);
+                    realtimeTimeout = setTimeout(() => carregarTudoDoSupabase(true), 800);
+                });
+            });
+            canal.subscribe();
+        }
+
+        async function carregarTudoDoSupabase(silencioso = false) {
+            if (!silencioso) toggleLoading(true);
+            try {
+                const [cliRes, estRes, serRes, atRes, movRes, lembRes] = await Promise.all([
+                    supabaseClient.from('clientes').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('estoque').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('servicos').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('atendimentos').select('*').eq('oficina_id', oficinaAtiva).order('created_at', { ascending: false }).limit(30),
+                    supabaseClient.from('caixa_movimentacoes').select('*').eq('oficina_id', oficinaAtiva),
+                    supabaseClient.from('lembretes_recompra').select('*').eq('oficina_id', oficinaAtiva).order('data_retorno', { ascending: true })
+                ]);
+
+                db.clientes = cliRes.data || [];
+                db.estoque = (estRes.data || []).map(p => ({
+                    ...p,
+                    desc: p.desc || p.descricao || '',
+                    cod: p.codigo_qr || '',
+                    validade: p.data_validade || '',
+                    qtd: Number(p.qtd || 0),
+                    custo: Number(p.custo || 0),
+                    venda: Number(p.venda || 0),
+                    dias_retorno: p.dias_retorno ? Number(p.dias_retorno) : null
+                }));
+                db.servicos = (serRes.data || []).map(s => ({
+                    ...s,
+                    desc: s.desc || s.descricao || '',
+                    valor: Number(s.valor || 0)
+                }));
+                db.atendimentos = atRes.data || [];
+                db.movimentacoes = movRes.data || [];
+                db.lembretes = lembRes.data || [];
+
+                try { await carregarPedidosSite(); } catch (e) { console.warn('Pedidos site:', e); }
+                atualizarUI();
+            } catch (err) {
+                console.error(err);
+                if (!silencioso) alert("Erro ao sincronizar dados.");
+            }
+            if (!silencioso) toggleLoading(false);
+        }
+
+        async function carregarPedidosSite() {
+            if (!oficinaAtiva) return;
+            const { data } = await supabaseClient.from('pedidos_site').select('*').eq('oficina_id', oficinaAtiva).eq('status', 'Pendente').order('created_at', { ascending: false });
+            db.pedidosSite = data || [];
+            const painel = document.getElementById('painel-pedidos-site-app');
+            const box = document.getElementById('lista-pedidos-site-app');
+            if (!painel || !box) return;
+            if (!db.pedidosSite.length) {
+                painel.classList.add('hidden');
+            } else {
+                painel.classList.remove('hidden');
+                box.innerHTML = db.pedidosSite.map(p => `
+                    <div class="bg-black/40 p-2.5 rounded-xl border border-emerald-500/20 flex justify-between items-center gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-black text-emerald-400 font-mono">${escapeHtml(p.codigo)}</p>
+                            <p class="text-xs font-bold text-white truncate">${escapeHtml(p.cliente_nome)}</p>
+                            <p class="text-[10px] text-slate-400">R$ ${Number(p.total || 0).toFixed(2)}</p>
+                        </div>
+                        <button onclick="importarPedidoSiteApp('${escapeHtml(p.codigo)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[10px] font-black uppercase shrink-0">Puxar</button>
+                    </div>`).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleOlhoCaixaApp() {
+            esconderCaixa = !esconderCaixa;
+            localStorage.setItem('petpro_ocultar_caixa', esconderCaixa);
+            atualizarUI();
+        }
+
+        function atualizarUI() {
+            const saldo = db.movimentacoes.reduce((acc, m) => acc + (m.tipo === 'suprimento' ? Number(m.valor) : -Number(m.valor)), 0);
+            const pendente = db.atendimentos.filter(a => a.status === 'Pagamento Pendente').reduce((acc, a) => acc + Number(a.total || 0), 0);
+            document.getElementById('kpi-caixa').innerText = esconderCaixa ? 'R$ ••••' : `R$ ${saldo.toFixed(2)}`;
+            document.getElementById('kpi-pendente').innerText = `R$ ${pendente.toFixed(2)}`;
+            document.getElementById('kpi-produtos').innerText = db.estoque.length;
+            document.getElementById('kpi-tutores').innerText = db.clientes.length;
+
+            // Alertas de Estoque Baixo
+            const baixos = db.estoque.filter(e => e.qtd <= 3);
+            document.getElementById('home-alertas-estoque').innerHTML = baixos.length
+                ? baixos.map(b => `<div class="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-2 flex justify-between items-center"><span class="truncate text-white font-semibold">${escapeHtml(b.desc)}</span><span class="text-yellow-400 font-black ml-2">${b.qtd}</span></div>`).join('')
+                : '<p class="text-slate-400 text-[11px]">Estoque em dia! ✅</p>';
+
+            // Alertas de Validade (30 dias)
+            const hoje = new Date();
+            const em30Dias = new Date(); em30Dias.setDate(hoje.getDate() + 30);
+            const vencendo = db.estoque.filter(e => e.validade && new Date(e.validade + 'T00:00:00') <= em30Dias);
+            document.getElementById('home-alertas-validade').innerHTML = vencendo.length
+                ? vencendo.map(v => {
+                    const vencido = new Date(v.validade + 'T00:00:00') < hoje;
+                    return `<div class="bg-orange-500/10 border border-orange-500/20 rounded-xl p-2 flex justify-between items-center"><span class="truncate text-white font-semibold">${escapeHtml(v.desc)}</span><span class="${vencido ? 'text-red-400' : 'text-orange-400'} font-black ml-2 text-[10px]">${v.validade.split('-').reverse().join('/')}</span></div>`;
+                }).join('')
+                : '<p class="text-slate-400 text-[11px]">Nenhum vencimento próximo ✅</p>';
+
+            // Select de Tutores na Venda
+            const selTutor = document.getElementById('venda-tutor');
+            const tutorAtual = selTutor.value;
+            selTutor.innerHTML = `<option value="">⚡ Cliente Balcão (Avulso)</option>` + db.clientes.map(c => `<option value="${escapeHtml(c.nome || c.cliente || 'Tutor')}">${escapeHtml(c.nome || c.cliente || 'Tutor')}${c.pet ? ' — ' + escapeHtml(c.pet) : ''}</option>`).join('');
+            selTutor.value = tutorAtual;
+
+            filtrarSelectVenda();
+            filtrarConsultaPreco();
+            renderUltimasVendas();
+            renderCRM();
+            lucide.createIcons();
+        }
+
+        function switchView(view) {
+            document.querySelectorAll('.view-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('view-' + view).classList.add('active');
+            document.getElementById('btn-view-' + view).classList.add('active');
+            fecharScanner();
+            if (view === 'consulta') filtrarConsultaPreco();
+            if (view === 'venda') { filtrarSelectVenda(); renderItensVenda(); renderUltimasVendas(); carregarPedidosSite(); }
+            if (view === 'crm') renderCRM();
+        }
+
+        // --- SCANNER GLOBAL ---
+        function abrirScanner(modo) {
+            scannerModo = modo;
+            document.getElementById('modal-scanner').classList.remove('hidden');
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 } },
+                (decodedText) => {
+                    fecharScanner();
+                    if (scannerModo === 'consulta') processarLeituraConsulta(decodedText);
+                    else if (scannerModo === 'balanco') processarLeituraBalanco(decodedText);
+                    else if (scannerModo === 'venda') processarLeituraVenda(decodedText);
+                },
+                () => {}
+            ).catch(() => { alert("Erro ao abrir câmera. Use HTTPS."); fecharScanner(); });
+        }
+
+        function fecharScanner() {
+            document.getElementById('modal-scanner').classList.add('hidden');
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().then(() => html5QrCode.clear()).catch(() => {});
+            }
+        }
+
+        // --- 1. CONSULTA DE PREÇO & EQUIVALENTES ---
+        function processarLeituraConsulta(codigo) {
+            const p = db.estoque.find(x => x.cod && x.cod.trim().toLowerCase() === codigo.trim().toLowerCase());
+            if (p) { document.getElementById('consulta-busca').value = p.desc; mostrarDetalheConsulta(p.id); filtrarConsultaPreco(); }
+            else alert(`Código '${codigo}' não encontrado!`);
+        }
+
+        function filtrarConsultaPreco() {
+            const termo = (document.getElementById('consulta-busca')?.value || '').trim().toLowerCase();
+            const lista = document.getElementById('consulta-lista');
+            const filtrados = db.estoque.filter(p => !termo || p.desc.toLowerCase().includes(termo) || (p.cod && p.cod.toLowerCase().includes(termo)) || (p.principio_ativo && p.principio_ativo.toLowerCase().includes(termo)) || (p.faixa_peso && p.faixa_peso.toLowerCase().includes(termo))).slice(0, 30);
+
+            lista.innerHTML = filtrados.length ? filtrados.map(p => `
+                <div onclick="mostrarDetalheConsulta('${p.id}')" class="glass p-3 rounded-2xl flex items-center gap-3 cursor-pointer hover:bg-white/10 transition-colors">
+                    ${p.foto_url ? `<img src="${escapeHtml(p.foto_url)}" class="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0">` : `<div class="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-slate-500 shrink-0"><i data-lucide="package" size="18"></i></div>`}
+                    <div class="min-w-0 flex-1">
+                        <p class="font-bold text-white text-xs truncate">${escapeHtml(p.desc)}</p>
+                        <div class="flex flex-wrap gap-1 mt-0.5">
+                            ${p.principio_ativo ? `<span class="text-[9px] bg-teal-500/20 text-teal-300 px-1.5 py-0.5 rounded font-bold">${escapeHtml(p.principio_ativo)}</span>` : ''}
+                            ${p.faixa_peso ? `<span class="text-[9px] bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded">${escapeHtml(p.faixa_peso)}</span>` : ''}
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Est: <b class="${p.qtd <= 3 ? 'text-yellow-400' : 'text-white'}">${p.qtd}</b>${p.local_armazenamento ? ' • 📍 ' + escapeHtml(p.local_armazenamento) : ''}</p>
+                    </div>
+                    <p class="font-black text-emerald-400 text-sm shrink-0">R$ ${p.venda.toFixed(2)}</p>
+                </div>`).join('') : `<p class="text-center text-xs text-slate-400 py-8">Nenhum produto encontrado.</p>`;
+            lucide.createIcons();
+        }
+
+        function mostrarDetalheConsulta(id) {
+            const p = db.estoque.find(x => String(x.id) === String(id));
+            const box = document.getElementById('consulta-detalhe');
+            if (!p) { box.classList.add('hidden'); return; }
+            const equivalentes = p.principio_ativo ? db.estoque.filter(x => x.id !== p.id && x.principio_ativo && x.principio_ativo.trim().toLowerCase() === p.principio_ativo.trim().toLowerCase()) : [];
+
+            box.innerHTML = `
+                <div class="flex items-start gap-3">
+                    ${p.foto_url ? `<img src="${escapeHtml(p.foto_url)}" class="w-20 h-20 rounded-2xl object-cover border border-white/15 shrink-0">` : `<div class="w-20 h-20 rounded-2xl bg-white/5 flex items-center justify-center text-slate-500 shrink-0"><i data-lucide="package" size="28"></i></div>`}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex justify-between items-start gap-2">
+                            <h3 class="font-black text-white text-sm leading-tight">${escapeHtml(p.desc)}</h3>
+                            <button onclick="document.getElementById('consulta-detalhe').classList.add('hidden')" class="text-slate-400"><i data-lucide="x" size="16"></i></button>
+                        </div>
+                        ${p.principio_ativo ? `<p class="text-[10px] text-teal-300 font-bold mt-1">🧪 ${escapeHtml(p.principio_ativo)}</p>` : ''}
+                        <p class="text-[10px] text-slate-300 mt-0.5">Est: <b class="${p.qtd <= 3 ? 'text-yellow-400' : 'text-white'}">${p.qtd}</b>${p.validade ? ' • Val: ' + p.validade.split('-').reverse().join('/') : ''}${p.dias_retorno ? ' • ↻ ' + p.dias_retorno + 'd' : ''}</p>
+                        <p class="text-lg font-black text-emerald-400 mt-1.5">R$ ${p.venda.toFixed(2)}</p>
+                    </div>
+                </div>
+                <button onclick="enviarParaVenda('${p.id}')" class="w-full bg-emerald-600 hover:bg-emerald-500 py-3 rounded-xl font-black text-xs uppercase text-white flex items-center justify-center gap-2 shadow-lg"><i data-lucide="shopping-cart" size="15"></i> Adicionar à Venda</button>
+                ${equivalentes.length ? `<div class="pt-2 border-t border-white/10 space-y-1.5"><p class="text-[10px] font-bold text-amber-300 uppercase">🧪 Equivalentes:</p>${equivalentes.map(eq => `<div onclick="mostrarDetalheConsulta('${eq.id}')" class="flex justify-between items-center bg-black/40 p-2 rounded-xl text-xs cursor-pointer"><span class="font-bold text-white truncate pr-2">${escapeHtml(eq.desc)} (Est: ${eq.qtd})</span><span class="font-black text-emerald-400 shrink-0">R$ ${eq.venda.toFixed(2)}</span></div>`).join('')}</div>` : ''}`;
+            box.classList.remove('hidden');
+            lucide.createIcons();
+            document.getElementById('main-area').scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function enviarParaVenda(idPeca) {
+            const p = db.estoque.find(x => String(x.id) === String(idPeca));
+            if (!p) return;
+            const idx = tempItensVenda.findIndex(it => String(it.id) === String(p.id) && it.type === 'p');
+            if (idx !== -1) tempItensVenda[idx].qtd += 1;
+            else tempItensVenda.push({ id: p.id, type: 'p', desc: p.desc, preco: p.venda, qtd: 1 });
+            switchView('venda');
+            renderItensVenda();
+        }
+
+        // --- 2. BALANÇO DE ESTOQUE ---
+        function filtrarBalancoManual() {
+            const termo = (document.getElementById('balanco-busca-manual').value || '').trim().toLowerCase();
+            const cont = document.getElementById('balanco-sugestoes');
+            if (!termo) { cont.innerHTML = ''; return; }
+            const itens = db.estoque.filter(p => p.desc.toLowerCase().includes(termo) || (p.cod && p.cod.toLowerCase().includes(termo))).slice(0, 8);
+            cont.innerHTML = itens.map(p => `<button onclick="selecionarItemBalanco('${p.id}')" class="w-full text-left bg-black/40 hover:bg-white/10 p-2.5 rounded-xl border border-white/5 flex justify-between items-center text-xs"><span class="font-bold text-white truncate pr-2">${escapeHtml(p.desc)}</span><span class="text-slate-400 shrink-0 font-mono">Est: ${p.qtd}</span></button>`).join('');
+        }
+
+        function processarLeituraBalanco(codigo) {
+            const peca = db.estoque.find(p => p.cod && p.cod.trim().toLowerCase() === codigo.trim().toLowerCase());
+            if (peca) selecionarItemBalanco(peca.id);
+            else alert(`Código '${codigo}' não encontrado!`);
+        }
+
+        function selecionarItemBalanco(id) {
+            const peca = db.estoque.find(p => String(p.id) === String(id));
+            if (!peca) return;
+            document.getElementById('balanco-sugestoes').innerHTML = '';
+            document.getElementById('balanco-busca-manual').value = '';
+            document.getElementById('balanco-id').value = peca.id;
+            document.getElementById('balanco-nome').innerText = peca.desc;
+            document.getElementById('balanco-ativo').innerText = peca.principio_ativo ? `Ativo: ${peca.principio_ativo}` : '';
+            document.getElementById('balanco-cod').innerText = peca.cod || 'SEM CÓD';
+            document.getElementById('balanco-custo').innerText = `R$ ${peca.custo.toFixed(2)}`;
+            document.getElementById('balanco-venda').innerText = `R$ ${peca.venda.toFixed(2)}`;
+            document.getElementById('balanco-qtd-atual').innerText = peca.qtd;
+            document.getElementById('balanco-nova-qtd').value = peca.qtd;
+            document.getElementById('balanco-validade').value = peca.validade || '';
+            const img = document.getElementById('balanco-foto');
+            const ph = document.getElementById('balanco-foto-ph');
+            if (peca.foto_url) { img.src = peca.foto_url; img.classList.remove('hidden'); ph.classList.add('hidden'); }
+            else { img.classList.add('hidden'); ph.classList.remove('hidden'); }
+            document.getElementById('card-item-lido').classList.remove('hidden');
+        }
+
+        async function salvarBalancoNuvem() {
+            const id = document.getElementById('balanco-id').value;
+            const novaQtd = parseFloat(document.getElementById('balanco-nova-qtd').value);
+            const data_validade = document.getElementById('balanco-validade').value || null;
+            if (isNaN(novaQtd) || novaQtd < 0) return alert("Quantidade inválida!");
+            toggleLoading(true);
+            const { error } = await supabaseClient.from('estoque').update({ qtd: novaQtd, data_validade }).eq('id', id).eq('oficina_id', oficinaAtiva);
+            toggleLoading(false);
+            if (error) alert("Erro ao atualizar estoque: " + error.message);
+            else {
+                document.getElementById('card-item-lido').classList.add('hidden');
+                alert("✅ Estoque atualizado!");
+                carregarTudoDoSupabase(true);
+            }
+        }
+
+        // --- 3. VENDA RÁPIDA (PDV) ---
+        function carregarPetTutor() {
+            const nome = document.getElementById('venda-tutor').value;
+            const cli = db.clientes.find(c => (c.nome || c.cliente) === nome);
+            document.getElementById('venda-pet-nome').value = (cli && cli.pet) ? `${cli.pet}${cli.raca ? ' (' + cli.raca + ')' : ''}` : '';
+        }
+
+        function filtrarSelectVenda() {
+            const termo = (document.getElementById('venda-busca-item')?.value || '').trim().toLowerCase();
+            let html = '';
+            const pecas = db.estoque.filter(p => !termo || p.desc.toLowerCase().includes(termo) || (p.cod && p.cod.toLowerCase().includes(termo)) || (p.principio_ativo && p.principio_ativo.toLowerCase().includes(termo)));
+            if (pecas.length) html += `<optgroup label="Produtos">` + pecas.map(p => `<option value="p_${p.id}">[${p.qtd}] ${escapeHtml(p.desc)} - R$ ${p.venda.toFixed(2)}</option>`).join('') + `</optgroup>`;
+            const servs = db.servicos.filter(s => !termo || s.desc.toLowerCase().includes(termo));
+            if (servs.length) html += `<optgroup label="Serviços">` + servs.map(s => `<option value="s_${s.id}">🛁 ${escapeHtml(s.desc)} - R$ ${s.valor.toFixed(2)}</option>`).join('') + `</optgroup>`;
+            const sel = document.getElementById('venda-item-select');
+            if (sel) { sel.innerHTML = html || `<option value="">Nenhum item encontrado</option>`; atualizarPreviewVenda(); }
+        }
+
+        function atualizarPreviewVenda() {
+            const val = document.getElementById('venda-item-select')?.value || '';
+            const box = document.getElementById('venda-item-preview');
+            if (!box || !val.startsWith('p_')) { box?.classList.add('hidden'); return; }
+            const p = db.estoque.find(x => String(x.id) === val.slice(2));
+            if (!p) { box.classList.add('hidden'); return; }
+            box.innerHTML = `${p.foto_url ? `<img src="${escapeHtml(p.foto_url)}" class="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0">` : ''}<div class="min-w-0 flex-1"><p class="font-bold text-white truncate">${escapeHtml(p.desc)}</p><p class="text-[10px] text-teal-300 truncate">${p.principio_ativo || 'Produto'}${p.dias_retorno ? ' • ↻ ' + p.dias_retorno + 'd' : ''}</p></div>`;
+            box.classList.remove('hidden');
+        }
+
+        function processarLeituraVenda(codigo) {
+            const p = db.estoque.find(x => x.cod && x.cod.trim().toLowerCase() === codigo.trim().toLowerCase());
+            if (!p) return alert(`Produto '${codigo}' não encontrado!`);
+            const idx = tempItensVenda.findIndex(it => String(it.id) === String(p.id) && it.type === 'p');
+            if (idx !== -1) tempItensVenda[idx].qtd += 1;
+            else tempItensVenda.push({ id: p.id, type: 'p', desc: p.desc, preco: p.venda, qtd: 1 });
+            renderItensVenda();
+        }
+
+        function adicionarItemVenda() {
+            const val = document.getElementById('venda-item-select').value;
+            if (!val) return;
+            const qtd = parseFloat(document.getElementById('venda-qtd-add').value) || 1;
+            const type = val.split('_')[0];
+            const id = val.slice(2);
+            const obj = type === 'p' ? db.estoque.find(x => String(x.id) === String(id)) : db.servicos.find(x => String(x.id) === String(id));
+            if (!obj) return;
+            const preco = type === 'p' ? obj.venda : obj.valor;
+            const idx = tempItensVenda.findIndex(it => String(it.id) === String(obj.id) && it.type === type);
+            if (idx !== -1) tempItensVenda[idx].qtd += qtd;
+            else tempItensVenda.push({ id: obj.id, type, desc: obj.desc, preco, qtd });
+            document.getElementById('venda-qtd-add').value = 1;
+            renderItensVenda();
+        }
+
+        function calcularTotalVenda() {
+            const sub = tempItensVenda.reduce((acc, it) => acc + (it.preco * it.qtd), 0);
+            const desc = parseFloat(document.getElementById('venda-desconto')?.value) || 0;
+            return Math.max(0, sub - desc);
+        }
+
+        function renderItensVenda() {
+            const cont = document.getElementById('venda-lista-itens');
+            document.getElementById('venda-qtd-itens').innerText = tempItensVenda.length;
+            cont.innerHTML = tempItensVenda.length ? tempItensVenda.map((it, i) => `
+                <div class="flex justify-between items-center bg-black/40 p-2 rounded-xl text-xs border border-white/5 gap-2">
+                    <span class="font-bold text-white shrink-0">${it.qtd}x</span>
+                    <span class="flex-1 text-slate-200 truncate">${escapeHtml(it.desc)}</span>
+                    <span class="font-bold text-emerald-400 shrink-0">R$ ${(it.preco * it.qtd).toFixed(2)}</span>
+                    <button onclick="tempItensVenda.splice(${i},1); renderItensVenda();" class="text-red-400"><i data-lucide="trash-2" size="14"></i></button>
+                </div>`).join('') : `<p class="text-[11px] text-slate-500 text-center py-4">Carrinho vazio.</p>`;
+            document.getElementById('venda-total-tela').innerText = `R$ ${calcularTotalVenda().toFixed(2)}`;
+            atualizarValidacaoPagamentoUI();
+            lucide.createIcons();
+        }
+
+        async function importarPedidoSiteApp(codigoParam = null) {
+            const inp = document.getElementById('app-codigo-site');
+            const codigo = (codigoParam || inp?.value || '').trim().toUpperCase();
+            if (!codigo) return alert("Cole o código do pedido do site.");
+            toggleLoading(true);
+            try {
+                const { data: pedido, error } = await supabaseClient.from('pedidos_site').select('*').eq('oficina_id', oficinaAtiva).eq('codigo', codigo).maybeSingle();
+                if (error) throw error;
+                if (!pedido) return alert(`Código "${codigo}" não encontrado.`);
+                pedidoSiteImportadoId = pedido.id;
+                const sel = document.getElementById('venda-tutor');
+                if (!Array.from(sel.options).some(o => o.value === pedido.cliente_nome)) {
+                    sel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(pedido.cliente_nome)}">${escapeHtml(pedido.cliente_nome)} (Site)</option>`);
+                }
+                sel.value = pedido.cliente_nome;
+                tempItensVenda = (Array.isArray(pedido.itens) ? pedido.itens : []).map(it => ({
+                    id: it.id, type: it.type || 'p', desc: it.desc || 'Item do Site', preco: Number(it.preco || 0), qtd: Number(it.qtd || 1)
+                }));
+                renderItensVenda();
+                if (inp) inp.value = '';
+                alert(`✅ Pedido ${pedido.codigo} importado!`);
+            } catch (err) {
+                alert("Erro ao importar: " + err.message);
+            } finally { toggleLoading(false); }
+        }
+
+        function limparCarrinhoVenda() {
+            tempItensVenda = []; tempPagamentosVenda = []; pedidoSiteImportadoId = null;
+            document.getElementById('venda-desconto').value = 0;
+            document.getElementById('venda-tutor').value = '';
+            document.getElementById('venda-pet-nome').value = '';
+            renderItensVenda(); renderPagamentosMulti();
+        }
+
+        // --- PAGAMENTO & PIX ---
+        function verificarPixUI() { document.getElementById('area-botao-pix').classList.toggle('hidden', document.getElementById('venda-metodo-unico').value !== 'PIX'); }
+        function alternarModoPagamento() {
+            eMultiPagamento = !eMultiPagamento;
+            document.getElementById('pgto-modo-simples').classList.toggle('hidden', eMultiPagamento);
+            document.getElementById('pgto-modo-multi').classList.toggle('hidden', !eMultiPagamento);
+            document.getElementById('btn-toggle-multi-pgto').innerText = eMultiPagamento ? 'Usar pagamento único' : 'Dividir em múltiplos métodos';
+            renderPagamentosMulti();
+        }
+        function adicionarPagamentoMulti() {
+            const metodo = document.getElementById('multi-pgto-metodo').value;
+            const valor = parseFloat(document.getElementById('multi-pgto-valor').value);
+            if (isNaN(valor) || valor <= 0) return alert("Informe um valor válido.");
+            tempPagamentosVenda.push({ metodo, valor });
+            document.getElementById('multi-pgto-valor').value = '';
+            renderPagamentosMulti();
+        }
+        function renderPagamentosMulti() {
+            const cont = document.getElementById('lista-multi-pagamentos');
+            cont.innerHTML = tempPagamentosVenda.length ? tempPagamentosVenda.map((p, i) => `
+                <div class="flex justify-between items-center bg-black/40 p-2 rounded-lg text-xs border border-white/5">
+                    <span class="font-bold text-white">${escapeHtml(p.metodo)}</span>
+                    <span class="font-bold text-emerald-400">R$ ${p.valor.toFixed(2)}</span>
+                    <button onclick="tempPagamentosVenda.splice(${i},1); renderPagamentosMulti();" class="text-red-400"><i data-lucide="trash-2" size="14"></i></button>
+                </div>`).join('') : `<p class="text-[10px] text-slate-500 text-center">Nenhum pagamento adicionado.</p>`;
+            atualizarValidacaoPagamentoUI(); lucide.createIcons();
+        }
+        function atualizarValidacaoPagamentoUI() {
+            const total = calcularTotalVenda();
+            const el = document.getElementById('pgto-status-valida');
+            if (eMultiPagamento) {
+                const rest = total - tempPagamentosVenda.reduce((a, p) => a + p.valor, 0);
+                el.innerHTML = Math.abs(rest) < 0.01 ? `<span class="text-emerald-400">Total OK!</span>` : (rest > 0 ? `<span class="text-yellow-400">Falta: R$ ${rest.toFixed(2)}</span>` : `<span class="text-blue-400">Troco: R$ ${Math.abs(rest).toFixed(2)}</span>`);
+            } else el.innerText = `Total: R$ ${total.toFixed(2)}`;
+        }
+
+        function fmtLenPix(s) { return s.length.toString().padStart(2, '0') + s; }
+        function crc16Pix(payload) {
+            let crc = 0xFFFF;
+            for (let i = 0; i < payload.length; i++) {
+                crc ^= payload.charCodeAt(i) << 8;
+                for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+            }
+            return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+        }
+        function limpaPix(txt, max) { return String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9 ]/g, '').trim().substring(0, max) || 'PetShop'; }
+        function gerarQrCodePix() {
+            const chave = (oficinaConfig.chave_pix || '').trim();
+            if (!chave) return alert("Cadastre a Chave PIX na aba 'Meu Pet Shop' do sistema Web.");
+            const total = calcularTotalVenda();
+            if (total <= 0) return alert("Adicione itens para gerar o PIX.");
+            const valorStr = total.toFixed(2);
+            const keyStr = "0014br.gov.bcb.pix01" + fmtLenPix(chave);
+            const base = "000201" + "26" + fmtLenPix(keyStr) + "52040000" + "5303986" + "54" + fmtLenPix(valorStr) + "5802BR" + "59" + fmtLenPix(limpaPix(oficinaConfig.nome_fantasia, 25)) + "60" + fmtLenPix(limpaPix(oficinaConfig.cidade, 15)) + "62070503***" + "6304";
+            const payload = base + crc16Pix(base);
+            document.getElementById('pix-valor-lbl').innerText = `R$ ${valorStr} • ${oficinaConfig.nome_fantasia}`;
+            document.getElementById('pix-qrcode-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(payload)}`;
+            document.getElementById('pix-copia-cola').value = payload;
+            document.getElementById('modal-pix').classList.remove('hidden');
+        }
+        function copiarPix() { navigator.clipboard?.writeText(document.getElementById('pix-copia-cola').value).then(() => alert("✅ PIX copiado!")); }
+
+        // --- FINALIZAR VENDA (ATENDIMENTOS + CAIXA + ESTOQUE + CRM RECOMPRA) ---
+        async function finalizarVendaApp() {
+            if (!tempItensVenda.length) return alert("Adicione pelo menos um item à venda.");
+            const cliente = document.getElementById('venda-tutor').value || 'Cliente Balcão';
+            const pet = document.getElementById('venda-pet-nome').value.trim();
+            const cliObj = db.clientes.find(c => (c.nome || c.cliente) === cliente);
+            const total = calcularTotalVenda();
+            const desconto = parseFloat(document.getElementById('venda-desconto').value) || 0;
+            const hoje = new Date().toISOString().split('T')[0];
+
+            const pagamentos = eMultiPagamento ? [...tempPagamentosVenda] : [{ metodo: document.getElementById('venda-metodo-unico').value, valor: total }];
+            if (!pagamentos.length) return alert("Adicione uma forma de pagamento.");
+
+            let valorCaixa = 0, valorFiado = 0;
+            pagamentos.forEach(p => { if (p.metodo === 'Crédito Loja') valorFiado += p.valor; else valorCaixa += p.valor; });
+            const statusFinal = (valorFiado > 0 || (valorCaixa + valorFiado) < total - 0.005) ? 'Pagamento Pendente' : 'Finalizado';
+            const metodo = pagamentos.length > 1 ? 'Misto' : pagamentos[0].metodo;
+
+            toggleLoading(true);
+            try {
+                const { error } = await supabaseClient.from('atendimentos').insert([{
+                    oficina_id: oficinaAtiva,
+                    data: hoje, cliente, pet,
+                    obs: tempItensVenda.map(i => `${i.qtd}x ${i.desc}`).join(', '),
+                    itens: tempItensVenda,
+                    desconto, total, status: statusFinal, pagamentos, metodo
+                }]);
+                if (error) throw error;
+
+                if (pedidoSiteImportadoId) {
+                    await supabaseClient.from('pedidos_site').update({ status: 'Finalizado' }).eq('id', pedidoSiteImportadoId);
+                }
+
+                if (valorCaixa > 0) {
+                    await supabaseClient.from('caixa_movimentacoes').insert([{
+                        oficina_id: oficinaAtiva, tipo: 'suprimento',
+                        valor: Math.min(valorCaixa, total),
+                        descricao: `App PDV: ${cliente} (${metodo})`
+                    }]);
+                }
+
+                // Baixa de estoque + criação automática de alerta de recompra no CRM
+                for (const it of tempItensVenda) {
+                    if (it.type === 'p') {
+                        const prod = db.estoque.find(p => String(p.id) === String(it.id));
+                        if (prod) {
+                            await supabaseClient.from('estoque').update({ qtd: Math.max(0, prod.qtd - it.qtd) }).eq('id', prod.id).eq('oficina_id', oficinaAtiva);
+                            if (prod.dias_retorno && prod.dias_retorno > 0) {
+                                const ret = new Date(); ret.setDate(ret.getDate() + prod.dias_retorno);
+                                await supabaseClient.from('lembretes_recompra').insert([{
+                                    oficina_id: oficinaAtiva, cliente, pet,
+                                    telefone: cliObj?.tel || cliObj?.telefone || '',
+                                    produto: it.desc, data_venda: hoje,
+                                    data_retorno: ret.toISOString().split('T')[0]
+                                }]);
+                            }
+                        }
+                    }
+                }
+
+                limparCarrinhoVenda();
+                await carregarTudoDoSupabase(true);
+                alert(`✅ Venda registrada com sucesso!`);
+            } catch (err) {
+                alert("Erro ao finalizar venda: " + err.message);
+            } finally { toggleLoading(false); }
+        }
+
+        async function avancarStatusApp(id) {
+            const os = db.atendimentos.find(a => String(a.id) === String(id));
+            if (!os) return;
+            const fluxo = ['Na Fila', 'No Banho', 'Secagem / Tosa', 'Pronto p/ Buscar'];
+            const idx = fluxo.indexOf(os.status);
+            const proximo = idx !== -1 && idx < fluxo.length - 1 ? fluxo[idx + 1] : 'Pronto p/ Buscar';
+            await supabaseClient.from('atendimentos').update({ status: proximo }).eq('id', id).eq('oficina_id', oficinaAtiva);
+            os.status = proximo;
+            renderUltimasVendas();
+            if (proximo === 'Pronto p/ Buscar') {
+                const cli = db.clientes.find(c => (c.nome || c.cliente) === os.cliente);
+                let tel = (cli?.tel || cli?.telefone || '').replace(/\D/g, '');
+                if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
+                if (tel && confirm(`"${os.pet || os.cliente}" pronto! Avisar no WhatsApp?`)) {
+                    const msg = `Olá *${os.cliente}*! 🐾\nO(a) *${os.pet || 'seu pet'}* está cheiroso(a) e *pronto(a) para buscar* na *${oficinaConfig.nome_fantasia}*!`;
+                    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+                }
+            }
+        }
+
+        function renderUltimasVendas() {
+            const cont = document.getElementById('lista-ultimas-vendas');
+            if (!cont) return;
+            const ultimas = db.atendimentos.slice(0, 8);
+            cont.innerHTML = ultimas.length ? ultimas.map(v => `
+                <div class="bg-black/30 p-2.5 rounded-xl border border-white/5 text-xs flex justify-between items-center gap-2">
+                    <div class="min-w-0">
+                        <p class="font-bold text-white truncate">${escapeHtml(v.cliente)} ${v.pet ? `<span class="text-emerald-400 text-[10px]">• ${escapeHtml(v.pet)}</span>` : ''}</p>
+                        <button onclick="avancarStatusApp('${v.id}')" class="mt-1 text-[9px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-emerald-300">${escapeHtml(v.status)} ➔</button>
+                    </div>
+                    <p class="font-black text-emerald-400 shrink-0">R$ ${Number(v.total || 0).toFixed(2)}</p>
+                </div>`).join('') : `<p class="text-[11px] text-slate-500 text-center py-2">Nenhuma venda registrada.</p>`;
+        }
+
+        // --- 5. CRM ATIVO (ALERTAS DE RECOMPRA) ---
+        function renderCRM() {
+            const box = document.getElementById('lista-crm-app');
+            if (!box) return;
+            box.innerHTML = db.lembretes.length ? db.lembretes.map(l => `
+                <div class="glass p-3.5 rounded-2xl border-l-4 border-emerald-500 flex justify-between items-center gap-3">
+                    <div class="min-w-0">
+                        <p class="font-black text-white text-sm truncate">${escapeHtml(l.cliente)} ${l.pet ? `<span class="text-emerald-400 text-xs">• ${escapeHtml(l.pet)}</span>` : ''}</p>
+                        <p class="text-xs text-teal-300 truncate">${escapeHtml(l.produto)}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">Retorno: <b class="text-white">${l.data_retorno.split('-').reverse().join('/')}</b></p>
+                    </div>
+                    <button onclick="avisarRecompraApp('${l.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-[10px] font-black uppercase shrink-0">${l.enviado ? 'Reenviar' : 'WhatsApp'}</button>
+                </div>`).join('') : `<div class="glass p-6 rounded-2xl text-center text-xs text-slate-400">Nenhum lembrete de recompra agendado ainda.</div>`;
+        }
+
+        async function avisarRecompraApp(id) {
+            const l = db.lembretes.find(x => String(x.id) === String(id));
+            if (!l) return;
+            let tel = (l.telefone || '').replace(/\D/g, '');
+            if (tel.length === 10 || tel.length === 11) tel = '55' + tel;
+            const msg = `Olá *${l.cliente}*! 🐾\nPassando para lembrar da nova dose/reposição de *${l.produto}* para o(a) *${l.pet || 'seu pet'}*! Quer que eu reserve aqui na *${oficinaConfig.nome_fantasia}*?`;
+            window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+            await supabaseClient.from('lembretes_recompra').update({ enviado: true }).eq('id', id).eq('oficina_id', oficinaAtiva);
+            await carregarTudoDoSupabase(true);
+        }
+    </script>
+</body>
+</html>
